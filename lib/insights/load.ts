@@ -21,6 +21,23 @@ export async function readAllPages<T>(fetchPage: (start: number, end: number) =>
   }
 }
 
+/** Fetch hole details in bounded batches with the authenticated client and explicit team/round scope.
+ * The individual profile also provides its authorized player ID. */
+export async function readInsightHoleRows(currentTeam: CurrentTeamContext, roundIds: string[], playerId?: string) {
+  const holeRows: InsightHoleRow[] = [];
+  const ids = [...new Set(roundIds)];
+  for (let start = 0; start < ids.length; start += 100) {
+    const batch = ids.slice(start, start + 100);
+    holeRows.push(...await readAllPages<InsightHoleRow>((from, to) => {
+      const query = currentTeam.supabase.from("round_holes")
+        .select("round_id, hole_number, par, score, putts, fir, gir, fir_miss_direction, gir_miss_direction, penalty")
+        .eq("team_id", currentTeam.team.id).in("round_id", batch);
+      return (playerId ? query.eq("player_id", playerId) : query).order("id").range(from, to);
+    }));
+  }
+  return holeRows;
+}
+
 export type CoachInsightsState =
   | { status: "ready"; season: ActiveSeason; report: CoachInsightsReport }
   | { status: "no-season"; message: string }
@@ -48,14 +65,8 @@ export async function loadCoachInsights(currentTeam: CurrentTeamContext, holes: 
         .select("id, event_type").eq("team_id", team.id).eq("season_id", season.id).order("id").range(start, end))
     ]);
 
-    const holeRows: InsightHoleRow[] = [];
     const ids = rounds.filter((round) => holes === "all" || round.holes === holes).map((round) => round.id);
-    for (let start = 0; start < ids.length; start += 100) {
-      const batch = ids.slice(start, start + 100);
-      holeRows.push(...await readAllPages<InsightHoleRow>((from, to) => supabase.from("round_holes")
-        .select("round_id, hole_number, par, score, putts, fir, gir, fir_miss_direction, gir_miss_direction, penalty")
-        .eq("team_id", team.id).in("round_id", batch).order("id").range(from, to)));
-    }
+    const holeRows = await readInsightHoleRows(currentTeam, ids);
 
     // Retain both formats for counting-score eligibility checks, while analyzing
     // hole completeness for the chosen format only.

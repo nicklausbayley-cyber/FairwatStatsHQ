@@ -1,5 +1,6 @@
 import { DIRECTION_LABELS, isMissDirection, type MissDirection, type ShotKind } from "../rounds/shot-selection";
-import type { InsightHoleRow, InsightPlayer, NormalizedRound, PracticePriority } from "./types";
+import type { InsightHoleRow, InsightPlayer, InsightRoundRow, NormalizedRound, PracticePriority } from "./types";
+import { groupOutings, normalizeRounds } from "./aggregate";
 
 export const DIRECTIONS: Record<ShotKind, MissDirection[]> = {
   fir: ["left", "right"], gir: ["short", "long", "left", "right"]
@@ -80,6 +81,17 @@ export function buildShotTendencies(rounds: NormalizedRound[], holes: InsightHol
       playerId, playerName: names.get(playerId) ?? "Unknown player", stats
     })).sort((a,b) => a.playerName.localeCompare(b.playerName))
   };
+}
+
+/** Use the same complete-round and latest-submission rules as Coach Insights.
+ * Filter before normalization so another player's or team's rounds cannot enter this profile. */
+export function buildPlayerShotTendencies(teamId: string, player: InsightPlayer, rows: InsightRoundRow[], holes: InsightHoleRow[]): ShotTendencyPair {
+  const ownRows = rows.filter(row => row.team_id === teamId && row.player_id === player.id);
+  const ownIds = new Set(ownRows.map(row => row.id));
+  const ownHoles = holes.filter(hole => ownIds.has(hole.round_id));
+  const normalized = normalizeRounds(ownRows, ownHoles).rounds;
+  const outings = groupOutings(normalized);
+  return buildShotTendencies(outings.flatMap(outing => outing.rounds), ownHoles, [player]).team;
 }
 
 export function directionPercent(stats: DirectionBreakdown, direction: MissDirection): number | null {

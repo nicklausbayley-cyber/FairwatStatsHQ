@@ -1,5 +1,3 @@
-import { ShotTendenciesPanel } from "../insights/shot-tendencies-panel";
-import type { ShotTendencies } from "../../lib/insights/shot-tendencies";
 import Link from "next/link";
 import type {
   DashboardData,
@@ -22,7 +20,6 @@ import {
 type DashboardOverviewProps = {
   dashboardData: DashboardData;
   readOnly?: boolean;
-  shotTendencies?: ShotTendencies;
 };
 
 type MetricCard = {
@@ -375,7 +372,7 @@ function RecentRoundRow({ round, readOnly = false }: { round: DashboardRound; re
   );
 }
 
-export function DashboardOverview({ dashboardData, readOnly = false, shotTendencies }: DashboardOverviewProps) {
+export function DashboardOverview({ dashboardData, readOnly = false }: DashboardOverviewProps) {
   if (dashboardData.status === "error") {
     return (
       <section className="space-y-6">
@@ -413,8 +410,6 @@ export function DashboardOverview({ dashboardData, readOnly = false, shotTendenc
           />
         ))}
       </div>
-
-      {shotTendencies ? <ShotTendenciesPanel tendencies={shotTendencies} /> : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-8">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">

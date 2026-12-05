@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ShotTendenciesPanel } from "../../components/insights/shot-tendencies-panel";
+import { loadCoachInsights } from "../../lib/insights/load";
 import {
   requireTeamStaff,
   type CurrentTeamContext
@@ -787,7 +789,10 @@ export default async function StatisticsPage({ searchParams }: StatisticsPagePro
     eventId: getSearchValue(resolvedSearchParams.eventId),
     lineupHoles: getLineupHoles(resolvedSearchParams.lineupHoles)
   };
-  const statistics = await getStatistics(filters, currentTeam);
+  const [statistics, shotInsights] = await Promise.all([
+    getStatistics(filters, currentTeam),
+    loadCoachInsights(currentTeam, "all")
+  ]);
 
   if (statistics.status === "error") {
     return (
@@ -918,6 +923,15 @@ export default async function StatisticsPage({ searchParams }: StatisticsPagePro
             ))}
           </div>
         </div>
+      )}
+
+      {shotInsights.status === "ready" ? (
+        <ShotTendenciesPanel
+          tendencies={shotInsights.report.shotTendencies}
+          description="Team and individual player miss directions across all completed 9-hole and 18-hole rounds in the active season. Lineup and course/event filters are independent. Unspecified misses and summary-only rounds never count as a particular direction."
+        />
+      ) : (
+        <EmptyState title="Shot Tendencies" message={shotInsights.status === "no-season" ? "Set an active season to see team and individual shot tendencies." : "Shot tendencies could not be loaded. Your other statistics remain available."} />
       )}
 
       <HoleBreakdownSection

@@ -1,4 +1,4 @@
-import { DIRECTIONS, directionPercent, directionalPracticeFocus, type DirectionBreakdown, type ShotTendencies } from "../../lib/insights/shot-tendencies";
+import { DIRECTIONS, directionPercent, directionalPracticeFocus, type DirectionBreakdown, type ShotTendencies, type ShotTendencyPair } from "../../lib/insights/shot-tendencies";
 import { DIRECTION_LABELS, DIRECTION_SYMBOLS } from "../../lib/rounds/shot-selection";
 import { cn, appPanelClassName } from "../ui/primitives";
 
@@ -32,14 +32,32 @@ function DirectionCard({ stats }: { stats: DirectionBreakdown }) {
   </div>;
 }
 
-export function ShotTendenciesPanel({ tendencies }: { tendencies: ShotTendencies }) {
+function DirectionPair({ stats }: { stats: ShotTendencyPair }) {
+  return <div className="grid gap-3 lg:grid-cols-2"><DirectionCard stats={stats.fir} /><DirectionCard stats={stats.gir} /></div>;
+}
+
+const practiceNote = "Practice suggestions require at least 6 recorded misses, at least 50% coverage, and a unique direction accounting for at least half of recorded misses. These are early review prompts, not swing diagnoses or established trends.";
+
+export function PlayerShotTendenciesPanel({ stats, seasonName }: { stats: ShotTendencyPair; seasonName: string | null }) {
   return <section aria-label="Shot Tendencies" className={cn(appPanelClassName, "space-y-4 p-5 sm:p-6 print:break-inside-avoid")}>
     <div>
       <p className="text-xs font-bold uppercase tracking-wide text-green-800">Player development</p>
       <h2 className="mt-1 text-xl font-bold text-slate-950">Shot Tendencies</h2>
-      <p className="mt-1 text-sm text-slate-600">Team and player miss directions for the selected rounds. Unspecified misses and summary-only rounds never count as a particular direction.</p>
+      <p className="mt-1 text-sm text-slate-600">This player only · All completed 9-hole and 18-hole rounds · {seasonName ?? "All seasons"}. Unspecified misses and summary-only rounds never count as a particular direction.</p>
     </div>
-    <div className="grid gap-3 lg:grid-cols-2"><DirectionCard stats={tendencies.team.fir} /><DirectionCard stats={tendencies.team.gir} /></div>
+    <DirectionPair stats={stats} />
+    <p className="text-xs leading-5 text-slate-500">{practiceNote}</p>
+  </section>;
+}
+
+export function ShotTendenciesPanel({ tendencies, description = "Team and player miss directions for the selected rounds. Unspecified misses and summary-only rounds never count as a particular direction." }: { tendencies: ShotTendencies; description?: string }) {
+  return <section aria-label="Shot Tendencies" className={cn(appPanelClassName, "space-y-4 p-5 sm:p-6 print:break-inside-avoid")}>
+    <div>
+      <p className="text-xs font-bold uppercase tracking-wide text-green-800">Player development</p>
+      <h2 className="mt-1 text-xl font-bold text-slate-950">Shot Tendencies</h2>
+      <p className="mt-1 text-sm text-slate-600">{description}</p>
+    </div>
+    <DirectionPair stats={tendencies.team} />
     {tendencies.players.length > 0 ? <div className="space-y-2">
       <h3 className="font-bold text-slate-950">Individual player tendencies</h3>
       {tendencies.players.map(player => <details key={player.playerId} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
@@ -49,6 +67,6 @@ export function ShotTendenciesPanel({ tendencies }: { tendencies: ShotTendencies
         <div className="mt-3 grid gap-3 lg:grid-cols-2"><DirectionCard stats={player.stats.fir} /><DirectionCard stats={player.stats.gir} /></div>
       </details>)}
     </div> : null}
-    <p className="text-xs leading-5 text-slate-500">Practice suggestions require at least 6 recorded misses, at least 50% coverage, and a unique direction accounting for at least half of recorded misses. These are early review prompts, not swing diagnoses or established trends.</p>
+    <p className="text-xs leading-5 text-slate-500">{practiceNote}</p>
   </section>;
 }
