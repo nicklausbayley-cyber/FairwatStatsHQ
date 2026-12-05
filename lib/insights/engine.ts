@@ -1,3 +1,4 @@
+import { buildShotTendencies, directionalPriorities } from "./shot-tendencies";
 import { aggregateMetric, compareMetric, groupOutings, normalizeRounds, outingKey } from "./aggregate";
 import {
   COUNTING_RELIABILITY_THRESHOLD, COUNTING_SCORES, COUNTING_WINDOW,
@@ -272,7 +273,17 @@ export function buildCoachInsights(input: CoachInsightsInput): CoachInsightsRepo
     watchPlayers.add(insight.playerId);
     return true;
   }).slice(0, 4);
+  const shotTendencies = buildShotTendencies(outings.flatMap(outing => outing.rounds), input.holeRows, input.players);
   const priorities = rankPracticePriorities(allInsights);
+  for (const candidate of directionalPriorities(shotTendencies.team)) {
+    const existing = priorities.find(priority => priority.category === candidate.category && priority.scope === "team");
+    if (existing) {
+      existing.reason += " " + candidate.reason;
+      existing.recommendation += " " + candidate.recommendation;
+    } else if (priorities.length < 3 && !priorities.some(priority => priority.category === candidate.category)) {
+      priorities.push(candidate);
+    }
+  }
   if (outings.length < 4) {
     for (const candidate of earlyPracticePriorities(outings.flatMap((outing) => outing.rounds), input.holes)) {
       if (priorities.length >= 3) break;
@@ -300,7 +311,7 @@ export function buildCoachInsights(input: CoachInsightsInput): CoachInsightsRepo
     snapshot,
     trendingUp: teamInsights.filter((insight) => insight.direction === "positive").sort(rankInsights).slice(0, 2),
     needsAttention: teamInsights.filter((insight) => insight.direction === "negative").sort(rankInsights).slice(0, 2),
-    playerWatchlist, practicePriorities: priorities, allInsights,
+    playerWatchlist, practicePriorities: priorities, allInsights, shotTendencies,
     completedRounds: outings.reduce((total, outing) => total + outing.rounds.length, 0),
     excludedRounds,
     teamOutings: outings.length, latestPlayedOn: outings[0]?.playedOn ?? null

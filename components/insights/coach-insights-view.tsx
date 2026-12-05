@@ -1,3 +1,4 @@
+import { ShotTendenciesPanel } from "./shot-tendencies-panel";
 import Link from "next/link";
 import { PrintReportButton } from "../events/print-report-button";
 import {
@@ -249,10 +250,12 @@ export function CoachInsightsView({ report, teamName, seasonName }: {
         ) : null}
       </section>
 
+      <ShotTendenciesPanel tendencies={report.shotTendencies} />
+
       <section aria-label="Practice Priorities" className="space-y-4">
         <div>
           <h2 className="text-xl font-bold text-slate-950">Recommended Practice Focus</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Early suggestions use recorded three-putts or penalties; later priorities use supported performance changes. Neither proves a cause.</p>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Early suggestions use recorded three-putts, penalties or sufficiently recorded shot directions; later priorities use supported performance changes. None proves a cause.</p>
         </div>
         {report.practicePriorities.length > 0 ? (
           <ol className="grid gap-4 lg:grid-cols-3">

@@ -1,3 +1,4 @@
+import type { ShotTendencies } from "./shot-tendencies";
 import type { Database } from "../supabase/types";
 
 export type RoundFormat = 9 | 18;
@@ -23,7 +24,7 @@ export type InsightRoundRow = Pick<
 export type InsightHoleRow = Pick<
   Database["public"]["Tables"]["round_holes"]["Row"],
   "round_id" | "hole_number" | "par" | "score" | "putts" | "fir" | "gir" | "penalty"
->;
+> & Partial<Pick<Database["public"]["Tables"]["round_holes"]["Row"], "fir_miss_direction" | "gir_miss_direction">>;
 
 export type InsightPlayer = Pick<
   Database["public"]["Tables"]["players"]["Row"],
@@ -125,6 +126,7 @@ export type CoachInsightsReport = {
   needsAttention: CoachInsight[];
   playerWatchlist: CoachInsight[];
   practicePriorities: PracticePriority[];
+  shotTendencies: ShotTendencies;
   allInsights: CoachInsight[];
   completedRounds: number;
   excludedRounds: number;
