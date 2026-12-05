@@ -70,10 +70,17 @@ for(const player of players) {
     team_id:player.team_id,season_id,event_type:"match",
     name:`CI ${player.first_name} Match`, event_date:"2026-04-20"
   }).select("id").single(), "Insert local event");
-  await required(admin.from("rounds").insert({
+  const score=player.first_name==="Bradley"?39:player.first_name==="Gemma"?42:45;
+  const rnd=await required(admin.from("rounds").insert({
     team_id:player.team_id,season_id,event_id:ev.id,player_id:player.id,
-    played_on:"2026-04-20",holes:9,score:player.first_name==="Bradley"?39:player.first_name==="Gemma"?42:45
-  }),"Insert local round");
+    played_on:"2026-04-20",holes:9,score
+  }).select("id").single(),"Insert local round");
+  await required(admin.from("round_holes").insert(Array.from({length:9},(_,i)=>({
+    team_id:player.team_id,round_id:rnd.id,player_id:player.id,event_id:ev.id,
+    hole_number:i+1,par:i<2?3:4,score:4+(i<score-36?1:0),putts:2,
+    fir:i<2?null:false,fir_miss_direction:i<2?null:player.first_name==="Bradley"?"left":"right",
+    gir:false,gir_miss_direction:player.first_name==="Bradley"?"short":player.first_name==="Gemma"?"long":"right",penalty:0
+  }))),"Insert synthetic directional hole records");
 }
 // Platform-owner identity is independent of a team's profile. The address is a
 // fixture-only .invalid address configured as PLATFORM_ADMIN_EMAILS in CI.

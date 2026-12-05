@@ -45,6 +45,23 @@ async function assertRoster(teamName,expectedFirstName,absentFirstName) {
 
 try {
   await login("dual");
+  await page.goto(root+"/dashboard",{waitUntil:"domcontentloaded"});
+  assert.equal(await page.getByRole("region",{name:"Shot Tendencies"}).count(),0);
+  await page.goto(root+"/statistics",{waitUntil:"domcontentloaded"});
+  const teamPanel=page.getByRole("region",{name:"Shot Tendencies"});
+  await teamPanel.waitFor({state:"visible"});
+  await teamPanel.locator('[aria-label="Short: 9 recorded misses"]').first().waitFor({state:"visible"});
+  await page.goto(root+"/players/"+fixture.players.Bradley,{waitUntil:"domcontentloaded"});
+  const playerPanel=page.getByRole("region",{name:"Shot Tendencies"});
+  await playerPanel.waitFor({state:"visible"});
+  assert.match(await playerPanel.innerText(),/This player only/);
+  assert.equal(await playerPanel.getByText("Individual player tendencies",{exact:true}).count(),0);
+  await playerPanel.locator('[aria-label="Short: 9 recorded misses"]').waitFor({state:"visible"});
+  await page.setViewportSize({width:390,height:844});
+  const fits=await playerPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1);
+  assert.equal(fits,true,"Individual Shot Tendencies panel must fit mobile viewport");
+  await page.setViewportSize({width:1280,height:900});
+  console.log("PASS: real browser verifies relocated team panel and individual profile panel, including mobile fit");
   await assertRoster("CI Boys Varsity Golf","Bradley","Gemma");
   const selector=page.getByRole("combobox",{name:"Active golf team"});
   await selector.waitFor({state:"visible"});

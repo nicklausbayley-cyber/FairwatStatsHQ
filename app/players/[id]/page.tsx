@@ -6,6 +6,10 @@ import {
   type CurrentTeamContext
 } from "../../../lib/auth/get-current-team";
 import { getActiveSeasonForTeam } from "../../../lib/seasons/active-season";
+import { PlayerShotTendenciesPanel } from "../../../components/insights/shot-tendencies-panel";
+import { readAllPages, readInsightHoleRows } from "../../../lib/insights/load";
+import { buildPlayerShotTendencies, type ShotTendencyPair } from "../../../lib/insights/shot-tendencies";
+import type { InsightRoundRow } from "../../../lib/insights/types";
 import { LineupStatusToggle } from "../../../components/rounds/lineup-status-toggle";
 import {
   Badge,
@@ -38,19 +42,7 @@ type PlayerRow = {
   status: string;
 };
 
-type RoundRow = {
-  id: string;
-  event_id: string | null;
-  played_on: string;
-  holes: number;
-  score: number;
-  putts: number | null;
-  fairways_hit: number | null;
-  fairways_possible: number | null;
-  greens_in_regulation: number | null;
-  gir_possible: number | null;
-  penalties: number | null;
-  three_putts: number | null;
+type RoundRow = InsightRoundRow & {
   notes: string | null;
   counts_toward_lineup: boolean;
 };
@@ -89,6 +81,7 @@ type PlayerProfileState =
       player: PlayerRow;
       activeSeasonName: string | null;
       stats: PlayerStats;
+      shotTendencies: ShotTendencyPair | null;
       rounds: RoundWithEvent[];
     }
   | {
@@ -276,27 +269,22 @@ async function getPlayerProfile(
     }
 
     const activeSeason = await getActiveSeasonForTeam(supabase, team.id);
-    const roundsQuery = supabase
-      .from("rounds")
-      .select(
-        "id, event_id, played_on, holes, score, putts, fairways_hit, fairways_possible, greens_in_regulation, gir_possible, penalties, three_putts, notes, counts_toward_lineup"
-      )
-      .eq("team_id", team.id)
-      .eq("player_id", player.id);
+    const rounds = await readAllPages<RoundRow>((start, end) => {
+      const roundsQuery = supabase.from("rounds")
+        .select("id, team_id, season_id, player_id, event_id, played_on, created_at, holes, score, par, putts, fairways_hit, fairways_possible, greens_in_regulation, gir_possible, penalties, three_putts, notes, counts_toward_lineup")
+        .eq("team_id", team.id).eq("player_id", player.id);
+      return (activeSeason ? roundsQuery.eq("season_id", activeSeason.id) : roundsQuery)
+        .order("played_on", { ascending: false }).order("id").range(start, end);
+    });
 
-    const { data: roundsData, error: roundsError } = await (activeSeason
-      ? roundsQuery.eq("season_id", activeSeason.id)
-      : roundsQuery
-    ).order("played_on", { ascending: false });
-
-    if (roundsError) {
-      return {
-        status: "error",
-        message: roundsError.message
-      };
+    // Existing team/own-profile authorization above runs before any hole query.
+    let shotTendencies: ShotTendencyPair | null = null;
+    try {
+      const holeRows = await readInsightHoleRows(currentTeam, rounds.map(round => round.id), player.id);
+      shotTendencies = buildPlayerShotTendencies(team.id, player, rounds, holeRows);
+    } catch {
+      // Keep the existing player metrics available and display an unavailable state.
     }
-
-    const rounds = (roundsData ?? []) as RoundRow[];
     const eventIds = Array.from(new Set(rounds.map((round) => round.event_id).filter(isString)));
     let events: EventRow[] = [];
 
@@ -328,6 +316,7 @@ async function getPlayerProfile(
       player: player as PlayerRow,
       activeSeasonName: activeSeason?.name ?? null,
       stats: buildStats(rounds),
+      shotTendencies,
       rounds: roundsWithEvents
     };
   } catch (error) {
@@ -452,6 +441,12 @@ export default async function PlayerPage({ params }: PlayerPageProps) {
           </div>
         </div>
       </div>
+
+      {profile.shotTendencies ? (
+        <PlayerShotTendenciesPanel stats={profile.shotTendencies} seasonName={profile.activeSeasonName} />
+      ) : (
+        <EmptyState title="Shot Tendencies" message="Shot tendencies could not be loaded. Your other player statistics remain available." />
+      )}
 
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-8">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">

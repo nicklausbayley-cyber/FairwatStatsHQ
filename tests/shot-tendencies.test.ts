@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyShotSelection, resolveMissDirection, validateMissDirections, type MissDirection } from "../lib/rounds/shot-selection";
 import { buildCoachInsights } from "../lib/insights/engine";
-import { directionPercent, directionalPracticeFocus } from "../lib/insights/shot-tendencies";
+import { buildPlayerShotTendencies, directionPercent, directionalPracticeFocus } from "../lib/insights/shot-tendencies";
 import type { InsightHoleRow, InsightRoundRow } from "../lib/insights/types";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ShotTendenciesPanel } from "../components/insights/shot-tendencies-panel";
+import { PlayerShotTendenciesPanel, ShotTendenciesPanel } from "../components/insights/shot-tendencies-panel";
 
 const players = [{ id:"p1", first_name:"Test", last_name:"Player" },{id:"p2", first_name:"Second", last_name:"Player"}];
 function round(id:string, patch:Partial<InsightRoundRow> = {}):InsightRoundRow {
@@ -92,4 +92,30 @@ test("low sample and hit/unknown directions cannot create false practice suggest
   assert.equal(gir.recorded,2);
   assert.equal(gir.hits,1);
   assert.equal(directionalPracticeFocus(gir),null);
+});
+
+test("individual profile uses only the selected player's valid latest round and renders no team/peer breakdown",()=>{
+  const rows=[round("old"),round("latest",{created_at:"2026-05-01T20:00:00Z"}),round("other",{player_id:"p2"}),round("other-team",{team_id:"different-team"}),round("incomplete",{played_on:"2026-05-02"})];
+  const holes=[...holeRows("old","short"),...holeRows("latest","right"),...holeRows("other","long"),...holeRows("other-team","left"),...holeRows("incomplete").slice(0,8)];
+  const stats=buildPlayerShotTendencies("test-team",players[0],rows,holes);
+  assert.equal(stats.fir.recorded,7);
+  assert.equal(stats.gir.recorded,6);
+  assert.equal(stats.gir.counts.right,6);
+  assert.equal(stats.gir.counts.short,0);
+  assert.equal(stats.gir.counts.long,0);
+  const html=renderToStaticMarkup(createElement(PlayerShotTendenciesPanel,{stats,seasonName:"Test Season"}));
+  assert.match(html,/Shot Tendencies/);
+  assert.match(html,/This player only/);
+  assert.match(html,/Test Season/);
+  assert.match(html,/Right: 6 recorded misses/);
+  assert.doesNotMatch(html,/Individual player tendencies|Second Player/);
+});
+test("individual profile with no completed data shows a truthful empty state",()=>{
+  const stats=buildPlayerShotTendencies("test-team",players[0],[round("other",{player_id:"p2"})],holeRows("other"));
+  assert.equal(stats.gir.recorded,0);
+  assert.equal(stats.fir.eligible,0);
+  const html=renderToStaticMarkup(createElement(PlayerShotTendenciesPanel,{stats,seasonName:null}));
+  assert.match(html,/No miss directions recorded yet/);
+  assert.match(html,/All seasons/);
+  assert.doesNotMatch(html,/Suggested practice focus/);
 });
