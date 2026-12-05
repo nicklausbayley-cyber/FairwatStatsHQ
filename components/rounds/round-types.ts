@@ -1,3 +1,5 @@
+import type { MissDirection } from "../../lib/rounds/shot-selection";
+
 export type RoundHoleDetails = {
   id: string;
   holeNumber: number;
@@ -7,6 +9,8 @@ export type RoundHoleDetails = {
   putts: number | null;
   fir: boolean | null;
   gir: boolean;
+  firMissDirection: MissDirection | null;
+  girMissDirection: MissDirection | null;
   penalty: number | null;
 };
 

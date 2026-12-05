@@ -1,3 +1,4 @@
+import { validateMissDirections, resolveMissDirection, type MissDirection } from "../../../lib/rounds/shot-selection";
 import { revalidatePath } from "next/cache";
 import { allowedEventHoleSelections, expectedEventHoleNumbers, getConfiguredHoleCount, isEventHoleSelection, type EventHoleSelection } from "../../../lib/events/hole-selection";
 import { NextResponse } from "next/server";
@@ -17,6 +18,8 @@ type HoleEntryInput = {
   putts?: number | null;
   fir?: boolean | null;
   gir?: boolean | null;
+  firMissDirection?: MissDirection | null;
+  girMissDirection?: MissDirection | null;
   penalty?: number | null;
 };
 
@@ -102,6 +105,9 @@ function validateHoleEntries(holeEntries: HoleEntryInput[]) {
     if (!isInteger(hole.par) || hole.par < 3 || hole.par > 6) {
       return `Hole ${hole.holeNumber} par must be between 3 and 6.`;
     }
+
+    const directionError = validateMissDirections(hole, hole.par);
+    if (directionError) return `Hole ${hole.holeNumber}: ${directionError}`;
 
     if (!isInteger(hole.score) || hole.score <= 0) {
       return `Hole ${hole.holeNumber} score is required and must be greater than 0.`;
@@ -420,6 +426,8 @@ export async function POST(request: Request) {
           putts: hole.putts ?? null,
           fir: hole.par === 3 ? null : hole.fir ?? false,
           gir: hole.gir ?? false,
+          fir_miss_direction: resolveMissDirection("fir", hole.par === 3 ? null : hole.fir ?? false, hole.firMissDirection),
+          gir_miss_direction: resolveMissDirection("gir", hole.gir ?? false, hole.girMissDirection),
           penalty: hole.penalty ?? null
         }))
       );

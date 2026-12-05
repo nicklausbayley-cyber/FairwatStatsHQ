@@ -1,3 +1,4 @@
+import { DIRECTION_SYMBOLS, DIRECTION_LABELS } from "../../lib/rounds/shot-selection";
 import { cn } from "../ui/primitives";
 import { ScoreIndicatorValue } from "./score-indicator";
 import type { RoundHoleDetails } from "./round-types";
@@ -127,6 +128,7 @@ function BooleanRow({
 
       {holes.map((hole) => {
         const result = value(hole);
+        const direction = label === "FIR" ? hole.firMissDirection : hole.girMissDirection;
 
         return (
           <td
@@ -142,8 +144,8 @@ function BooleanRow({
                 ✓
               </span>
             ) : (
-              <span className="mx-auto flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-300">
-                —
+              <span title={direction ? `Missed ${DIRECTION_LABELS[direction].toLowerCase()}` : "Missed — direction not recorded"} className={cn("mx-auto flex h-8 w-8 items-center justify-center rounded-md border font-bold", direction ? "border-red-200 bg-red-50 text-red-700" : "border-slate-200 bg-white text-slate-400")}>
+                {direction ? DIRECTION_SYMBOLS[direction] : "—"}
               </span>
             )}
           </td>

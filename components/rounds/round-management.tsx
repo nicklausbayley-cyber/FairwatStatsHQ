@@ -1,5 +1,8 @@
 "use client";
 
+import { applyShotSelection, type MissDirection } from "../../lib/rounds/shot-selection";
+import { ShotResultSelector } from "./shot-result-selector";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -40,6 +43,8 @@ type EditableHole = {
   putts: string;
   fir: boolean | null;
   gir: boolean;
+  firMissDirection: MissDirection | null;
+  girMissDirection: MissDirection | null;
   penalty: string;
 };
 
@@ -98,6 +103,8 @@ function createFormState(
       putts: stringValue(hole.putts),
       fir: hole.par === 3 ? null : hole.fir === true,
       gir: hole.gir,
+      firMissDirection: hole.firMissDirection,
+      girMissDirection: hole.girMissDirection,
       penalty: stringValue(hole.penalty)
     }))
   };
@@ -377,7 +384,7 @@ export function RoundManagement({
       holeEntries: current.holeEntries.map(
         (hole, holeIndex) =>
           holeIndex === index
-            ? { ...hole, [field]: value }
+            ? (field === "fir" || field === "gir" ? applyShotSelection(hole, field, value) : { ...hole, [field]: value })
             : hole
       )
     }));
@@ -432,6 +439,8 @@ export function RoundManagement({
                   ? null
                   : hole.fir === true,
               gir: hole.gir,
+              firMissDirection: hole.firMissDirection,
+              girMissDirection: hole.girMissDirection,
               penalty: optionalNumber(
                 hole.penalty
               )
@@ -865,32 +874,16 @@ function HoleEditor({
                       N/A
                     </span>
                   ) : (
-                    <ToggleButton
-                      checked={hole.fir === true}
-                      onChange={(checked) =>
-                        onUpdate(
-                          index,
-                          "fir",
-                          checked
-                        )
-                      }
-                      ariaLabel={`Hole ${hole.holeNumber} FIR`}
-                    />
+                    <ShotResultSelector kind="fir" hit={hole.fir} direction={hole.firMissDirection}
+                      onChange={(selection) => onUpdate(index, "fir", selection)}
+                      ariaLabel={`Hole ${hole.holeNumber} FIR`} />
                   )}
                 </td>
 
                 <td className="border-l border-slate-200 px-2 py-2">
-                  <ToggleButton
-                    checked={hole.gir}
-                    onChange={(checked) =>
-                      onUpdate(
-                        index,
-                        "gir",
-                        checked
-                      )
-                    }
-                    ariaLabel={`Hole ${hole.holeNumber} GIR`}
-                  />
+                  <ShotResultSelector kind="gir" hit={hole.gir} direction={hole.girMissDirection}
+                      onChange={(selection) => onUpdate(index, "gir", selection)}
+                      ariaLabel={`Hole ${hole.holeNumber} GIR`} />
                 </td>
 
                 <td className="border-l border-slate-200 px-2 py-2">
@@ -1087,33 +1080,6 @@ function SmallNumberInput({
       aria-label={ariaLabel}
       className="mx-auto h-11 w-16 rounded-md border border-slate-300 bg-white px-2 text-center font-semibold text-slate-950 outline-none focus:border-green-700 focus:ring-2 focus:ring-green-100"
     />
-  );
-}
-
-function ToggleButton({
-  checked,
-  onChange,
-  ariaLabel
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  ariaLabel: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-      aria-label={ariaLabel}
-      className={cn(
-        "mx-auto flex h-10 w-10 items-center justify-center rounded-md border text-lg font-bold",
-        checked
-          ? "border-green-700 bg-green-800 text-white"
-          : "border-slate-300 bg-white text-slate-300"
-      )}
-    >
-      {checked ? "✓" : ""}
-    </button>
   );
 }
 

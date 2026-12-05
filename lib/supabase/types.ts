@@ -1,3 +1,5 @@
+import type { MissDirection } from "../rounds/shot-selection";
+
 export type Json =
   | string
   | number
@@ -351,6 +353,8 @@ export type Database = {
           putts: number | null;
           fir: boolean | null;
           gir: boolean | null;
+          fir_miss_direction: MissDirection | null;
+          gir_miss_direction: MissDirection | null;
           penalty: number | null;
           created_at: string;
         };
@@ -368,6 +372,8 @@ export type Database = {
           putts?: number | null;
           fir?: boolean | null;
           gir?: boolean | null;
+          fir_miss_direction?: MissDirection | null;
+          gir_miss_direction?: MissDirection | null;
           penalty?: number | null;
           created_at?: string;
         };
@@ -385,6 +391,8 @@ export type Database = {
           putts?: number | null;
           fir?: boolean | null;
           gir?: boolean | null;
+          fir_miss_direction?: MissDirection | null;
+          gir_miss_direction?: MissDirection | null;
           penalty?: number | null;
           created_at?: string;
         };
