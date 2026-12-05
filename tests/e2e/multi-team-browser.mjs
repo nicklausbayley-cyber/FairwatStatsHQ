@@ -22,10 +22,18 @@ page.setDefaultTimeout(30000);
 
 async function login(person) {
   await page.goto(root+"/login",{waitUntil:"domcontentloaded"});
+  // Disabled until hydrated, so Playwright cannot submit the server-rendered form.
   await page.getByPlaceholder("coach@example.com").fill(fixture.subjects[person].email);
   await page.getByPlaceholder("Enter your password").fill(fixture.password);
   await page.getByRole("button",{name:"Sign In",exact:true}).click();
-  await page.waitForURL(url=>!url.pathname.startsWith("/login"),{timeout:45000});
+  try {
+    await page.waitForURL(url=>!url.pathname.startsWith("/login"),{timeout:45000});
+  } catch (error) {
+    // Do not print browser storage, response bodies, passwords or credentials.
+    const loginError = await page.locator("form .bg-red-50").count();
+    console.error(`Login navigation failed for fictional subject ${person}; visible error banner: ${loginError > 0}`);
+    throw error;
+  }
 }
 async function assertRoster(teamName,expectedFirstName,absentFirstName) {
   await page.goto(root+"/roster",{waitUntil:"domcontentloaded"});

@@ -1,3 +1,4 @@
+import { validateMissDirections, resolveMissDirection, type MissDirection } from "../../../../lib/rounds/shot-selection";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import {
@@ -20,6 +21,8 @@ type HoleUpdateInput = {
   putts?: number | null;
   fir?: boolean | null;
   gir?: boolean | null;
+  firMissDirection?: MissDirection | null;
+  girMissDirection?: MissDirection | null;
   penalty?: number | null;
 };
 
@@ -54,6 +57,8 @@ type ExistingRoundHole = {
   putts: number | null;
   fir: boolean | null;
   gir: boolean | null;
+  fir_miss_direction: MissDirection | null;
+  gir_miss_direction: MissDirection | null;
   penalty: number | null;
 };
 
@@ -185,6 +190,9 @@ function validateHoleUpdates(
     }
 
     suppliedNumbers.add(hole.holeNumber);
+    const existing = existingHoles.find(saved => saved.hole_number === hole.holeNumber);
+    const directionError = validateMissDirections(hole, existing?.par);
+    if (directionError) return `Hole ${hole.holeNumber}: ${directionError}`;
 
     if (!isInteger(hole.score) || hole.score <= 0) {
       return `Hole ${hole.holeNumber} score is required and must be greater than 0.`;
@@ -390,7 +398,7 @@ export async function PATCH(
       await supabase
         .from("round_holes")
         .select(
-          "id, round_id, team_id, player_id, event_id, course_id, hole_number, par, handicap, score, putts, fir, gir, penalty"
+          "id, round_id, team_id, player_id, event_id, course_id, hole_number, par, handicap, score, putts, fir, gir, fir_miss_direction, gir_miss_direction, penalty"
         )
         .eq("round_id", round.id)
         .eq("team_id", team.id)
@@ -454,6 +462,8 @@ export async function PATCH(
                 ? null
                 : submittedHole.fir ?? false,
             gir: submittedHole.gir ?? false,
+            fir_miss_direction: resolveMissDirection("fir", existingHole.par === 3 ? null : submittedHole.fir ?? false, submittedHole.firMissDirection, existingHole.fir_miss_direction),
+            gir_miss_direction: resolveMissDirection("gir", submittedHole.gir ?? false, submittedHole.girMissDirection, existingHole.gir_miss_direction),
             penalty: submittedHole.penalty ?? null
           };
         }

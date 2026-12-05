@@ -1,0 +1,42 @@
+name: Shot Miss Directions - PostgreSQL Migration Tests
+on:
+  pull_request:
+    paths:
+      - 'database/migrations/20261205_add_shot_miss_directions.sql'
+      - 'database/tests/shot-miss-directions/**'
+      - '.github/workflows/shot-miss-direction-db.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: shot_direction_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: disposable-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres -d shot_direction_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare fictional pre-migration records and policy
+        env:
+          DATABASE_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$DATABASE_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d shot_direction_test < database/tests/shot-miss-directions/bootstrap.sql
+      - name: Apply exact candidate migration
+        env:
+          DATABASE_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$DATABASE_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d shot_direction_test < database/migrations/20261205_add_shot_miss_directions.sql
+      - name: Verify historical data, directional constraints and RLS
+        env:
+          DATABASE_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$DATABASE_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d shot_direction_test < database/tests/shot-miss-directions/assertions.sql

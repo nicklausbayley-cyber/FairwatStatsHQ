@@ -153,6 +153,8 @@ create table if not exists public.round_holes (
   putts integer check (putts is null or putts >= 0),
   fir boolean,
   gir boolean,
+  fir_miss_direction text constraint round_holes_fir_miss_direction_check check (fir_miss_direction is null or (fir is false and par <> 3 and fir_miss_direction in ('left', 'right'))),
+  gir_miss_direction text constraint round_holes_gir_miss_direction_check check (gir_miss_direction is null or (gir is false and gir_miss_direction in ('left', 'right', 'short', 'long'))),
   penalty integer check (penalty is null or penalty >= 0),
   created_at timestamptz not null default now(),
   unique (round_id, hole_number)

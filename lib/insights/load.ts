@@ -53,7 +53,7 @@ export async function loadCoachInsights(currentTeam: CurrentTeamContext, holes: 
     for (let start = 0; start < ids.length; start += 100) {
       const batch = ids.slice(start, start + 100);
       holeRows.push(...await readAllPages<InsightHoleRow>((from, to) => supabase.from("round_holes")
-        .select("round_id, hole_number, par, score, putts, fir, gir, penalty")
+        .select("round_id, hole_number, par, score, putts, fir, gir, fir_miss_direction, gir_miss_direction, penalty")
         .eq("team_id", team.id).in("round_id", batch).order("id").range(from, to)));
     }
 

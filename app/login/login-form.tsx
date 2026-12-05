@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { createClient } from "../../lib/supabase/client";
 
 type FormMessage = {
@@ -45,7 +45,13 @@ async function getSignedInRedirectPath(role: string | null | undefined) {
   return null;
 }
 
+// Prevent native form submission before React has attached its login handler.
+const subscribeHydration = () => () => {};
+const clientHydrated = () => true;
+const serverHydrated = () => false;
+
 export function LoginForm() {
+  const hydrated = useSyncExternalStore(subscribeHydration, clientHydrated, serverHydrated);
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -237,6 +243,7 @@ export function LoginForm() {
                   </span>
                   <input
                     type="email"
+                    disabled={!hydrated}
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     autoComplete="email"
@@ -252,6 +259,7 @@ export function LoginForm() {
                   </span>
                   <input
                     type="password"
+                    disabled={!hydrated}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="current-password"
@@ -272,7 +280,7 @@ export function LoginForm() {
 
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={!hydrated || isSubmitting}
                   className="w-full rounded-2xl bg-emerald-700 px-5 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg shadow-emerald-900/20 transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-200 disabled:cursor-not-allowed disabled:bg-slate-400 disabled:shadow-none"
                 >
                   {isSubmitting ? "Signing in..." : "Sign In"}

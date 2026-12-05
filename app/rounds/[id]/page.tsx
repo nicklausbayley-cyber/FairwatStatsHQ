@@ -218,7 +218,7 @@ export default async function RoundDetailsPage({
     supabase
       .from("round_holes")
       .select(
-        "id, course_id, hole_number, par, handicap, score, putts, fir, gir, penalty"
+        "id, course_id, hole_number, par, handicap, score, putts, fir, gir, fir_miss_direction, gir_miss_direction, penalty"
       )
       .eq("round_id", round.id)
       .eq("team_id", team.id)
@@ -258,6 +258,8 @@ export default async function RoundDetailsPage({
       putts: hole.putts,
       fir: hole.fir,
       gir: hole.gir === true,
+      firMissDirection: hole.fir_miss_direction,
+      girMissDirection: hole.gir_miss_direction,
       penalty: hole.penalty
     }));
 

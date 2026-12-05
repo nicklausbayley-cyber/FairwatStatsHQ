@@ -1,5 +1,8 @@
 "use client";
 
+import { applyShotSelection, type MissDirection } from "../../lib/rounds/shot-selection";
+import { ShotResultSelector } from "../../components/rounds/shot-result-selector";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { expectedEventHoleNumbers, eventHoleSelectionLabel, type EventHoleSelection } from "../../lib/events/hole-selection";
 import {
@@ -51,6 +54,8 @@ type HoleEntry = CourseHole & {
   putts: string;
   fir: boolean | null;
   gir: boolean;
+  firMissDirection: MissDirection | null;
+  girMissDirection: MissDirection | null;
   penalty: string;
 };
 
@@ -100,6 +105,8 @@ type SubmitRoundInput = {
     putts: number | null;
     fir: boolean | null;
     gir: boolean;
+    firMissDirection: MissDirection | null;
+    girMissDirection: MissDirection | null;
     penalty: number | null;
   }>;
 };
@@ -193,6 +200,8 @@ function createHoleEntries(courseHoles: CourseHole[]): HoleEntry[] {
     putts: "",
     fir: hole.par === 3 ? null : false,
     gir: false,
+    firMissDirection: null,
+    girMissDirection: null,
     penalty: "0"
   }));
 }
@@ -409,7 +418,7 @@ export function ScoreForm({
   ) {
     setHoleEntries((current) =>
       current.map((hole, holeIndex) =>
-        holeIndex === index ? { ...hole, [field]: value } : hole
+        holeIndex === index ? (field === "fir" || field === "gir" ? applyShotSelection(hole, field, value) : { ...hole, [field]: value }) : hole
       )
     );
   }
@@ -514,6 +523,8 @@ export function ScoreForm({
         putts: optionalNumber(hole.putts),
         fir: hole.par === 3 ? null : hole.fir,
         gir: hole.gir,
+        firMissDirection: hole.firMissDirection,
+        girMissDirection: hole.girMissDirection,
         penalty: optionalNumber(hole.penalty)
       }))
     };
@@ -995,7 +1006,7 @@ function ScorecardNine({
         </div>
 
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Tap FIR or GIR to mark it as hit
+          Tap FIR or GIR to select hit or miss direction
         </p>
       </div>
 
@@ -1129,17 +1140,9 @@ function ScorecardNine({
                       —
                     </span>
                   ) : (
-                    <ScorecardToggle
-                      checked={hole.fir === true}
-                      onChange={(checked) =>
-                        onUpdateHole(
-                          startIndex + localIndex,
-                          "fir",
-                          checked
-                        )
-                      }
-                      ariaLabel={`Hole ${hole.holeNumber} fairway hit`}
-                    />
+                    <ShotResultSelector kind="fir" hit={hole.fir} direction={hole.firMissDirection}
+                      onChange={(selection) => onUpdateHole(startIndex + localIndex, "fir", selection)}
+                      ariaLabel={`Hole ${hole.holeNumber} fairway hit`} />
                   )}
                 </td>
               ))}
@@ -1157,17 +1160,9 @@ function ScorecardNine({
                   key={hole.holeNumber}
                   className="border-r border-slate-200 px-2 py-2"
                 >
-                  <ScorecardToggle
-                    checked={hole.gir}
-                    onChange={(checked) =>
-                      onUpdateHole(
-                        startIndex + localIndex,
-                        "gir",
-                        checked
-                      )
-                    }
-                    ariaLabel={`Hole ${hole.holeNumber} green in regulation`}
-                  />
+                  <ShotResultSelector kind="gir" hit={hole.gir} direction={hole.girMissDirection}
+                      onChange={(selection) => onUpdateHole(startIndex + localIndex, "gir", selection)}
+                      ariaLabel={`Hole ${hole.holeNumber} green in regulation`} />
                 </td>
               ))}
 
@@ -1340,33 +1335,6 @@ function ScorecardNumberInput({
           : "h-11 w-14 rounded-md border border-slate-300 bg-white text-base font-semibold text-slate-950"
       )}
     />
-  );
-}
-
-function ScorecardToggle({
-  checked,
-  onChange,
-  ariaLabel
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  ariaLabel: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      aria-pressed={checked}
-      aria-label={ariaLabel}
-      className={cn(
-        "mx-auto flex h-10 w-10 items-center justify-center rounded-md border text-lg font-bold transition focus:outline-none focus:ring-2 focus:ring-green-200 focus:ring-offset-1",
-        checked
-          ? "border-green-700 bg-green-800 text-white shadow-sm"
-          : "border-slate-300 bg-white text-slate-300 hover:border-green-400 hover:bg-green-50"
-      )}
-    >
-      {checked ? "✓" : ""}
-    </button>
   );
 }
 
