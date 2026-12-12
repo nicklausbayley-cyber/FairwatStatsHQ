@@ -3,7 +3,7 @@ export type RatingCategory = "male" | "female";
 export type HoleSelection = "front_9" | "back_9" | "full_18";
 export type CourseLocation = { address: string | null; city: string | null; state: string | null; country: string | null };
 export type CourseSummary = {
-  provider: "golfcourseapi";
+  provider: "golfcourseapi" | "fixture";
   providerCourseId: string;
   clubName: string;
   courseName: string;

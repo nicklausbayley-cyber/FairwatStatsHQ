@@ -18,7 +18,8 @@
     "same-origin.test.ts",
     "coach-insights-progressive.test.ts",
     "shot-tendencies.test.ts",
-    "course-library.test.ts"
+    "course-library.test.ts",
+    "course-drafts.test.ts"
   ],
   "exclude": [
     "../node_modules",

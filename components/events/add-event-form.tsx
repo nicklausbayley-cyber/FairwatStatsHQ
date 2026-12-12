@@ -5,6 +5,9 @@ import { useState, type FormEvent } from "react";
 import type { EventCourseOption } from "../../lib/events/events";
 import type { EventHoleSelection } from "../../lib/events/hole-selection";
 import { EventCourseFields } from "./event-course-fields";
+import { DraftEventCourseFields } from "./draft-event-course-fields";
+import { useCourseDrafts } from "../courses/course-draft-context";
+import { draftScorecard, emptyDraftChoice, type DraftChoice } from "../../lib/course-library/drafts";
 import {
   FormSection,
   Message,
@@ -82,6 +85,9 @@ export function AddEventForm({
   previewReadOnly?: boolean;
 }) {
   const router = useRouter();
+  const drafts = useCourseDrafts();
+  const [draftChoice, setDraftChoice] = useState<DraftChoice>(emptyDraftChoice);
+  const usingLibrary = previewReadOnly && Boolean(draftChoice.courseKey);
   const [form, setForm] = useState<FormState>(initialFormState);
   const [message, setMessage] = useState<FormMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -97,10 +103,16 @@ export function AddEventForm({
     event.preventDefault();
     setMessage(null);
 
-    const validationError = validateForm(form);
+    const validationError = validateForm(usingLibrary ? {...form,courseId:"",holeSelection:""} : form);
 
     if (validationError) {
       setMessage({ type: "error", text: validationError });
+      return;
+    }
+    if (usingLibrary) {
+      const card = draftScorecard(drafts?.courses ?? [], draftChoice);
+      if (!card) { setMessage({type:"error",text:"Choose a staged course, rated tee and valid hole selection."}); return; }
+      setMessage({type:"success",text:`Draft looks valid: ${form.name.trim()} · ${card.courseName} · ${card.teeName} (${card.category === "male" ? "men’s" : "women’s"}) · ${card.holes.length} holes, par ${card.par}. Preview mode did not save this event.`});
       return;
     }
     if (previewReadOnly) {
@@ -222,11 +234,12 @@ export function AddEventForm({
               />
             </label>
 
-            <EventCourseFields
+            {previewReadOnly && drafts ? <DraftEventCourseFields courses={drafts.courses} value={draftChoice} onChange={setDraftChoice} /> : null}
+            {!usingLibrary ? <EventCourseFields
               courses={courses}
               value={form}
               onChange={changes => setForm(current => ({ ...current, ...changes }))}
-            />
+            /> : null}
           </div>
         </div>
       </FormSection>

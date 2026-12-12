@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useCourseDrafts } from "./course-draft-context";
+import { draftCourseKey, MAX_DRAFT_COURSES } from "../../lib/course-library/drafts";
 import { allowedSelections, cleanSearch, compactSearch, selectScorecard, type CourseDetail, type CourseSummary, type HoleSelection } from "../../lib/course-library/model";
 import { appPanelClassName, inputClassName, primaryButtonClassName, secondaryButtonClassName } from "../ui/primitives";
 
@@ -23,7 +26,9 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser() {
+export function CourseLibraryBrowser({fixtureMode = false}: {fixtureMode?: boolean}) {
+  const drafts = useCourseDrafts();
+  const [sessionDetails, setSessionDetails] = useState<CourseDetail[]>([]);
   const [query, setQuery] = useState("");
   const [lastQuery, setLastQuery] = useState("");
   const [results, setResults] = useState<CourseSummary[]>([]);
@@ -55,9 +60,11 @@ export function CourseLibraryBrowser() {
     if (busy) return;
     setBusy(true); setError(""); setDetail(null); setTeeKey("");
     try {
-      const result = await lookup({ type: "detail", id });
+      const cached = [...(drafts?.courses ?? []), ...sessionDetails].find(c => c.providerCourseId === id && c.provider === (fixtureMode ? "fixture" : "golfcourseapi"));
+      const result: LookupResult = cached ? {type:"detail",course:cached} : await lookup({ type: "detail", id });
       if (result.type !== "detail") throw new Error("Unexpected course result.");
       setDetail(result.course);
+      if (!cached) setSessionDetails(current => [...current.filter(c => draftCourseKey(c) !== draftCourseKey(result.course)), result.course].slice(-12));
       const first = result.course.tees.find(t => allowedSelections(t).length > 0) ?? result.course.tees[0];
       setTeeKey(first?.key ?? "");
       setSelection(first ? allowedSelections(first)[0] ?? "front_9" : "front_9");
@@ -78,11 +85,11 @@ export function CourseLibraryBrowser() {
           <label htmlFor="course-query" className="block text-sm font-semibold">Search course or club name</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input id="course-query" className={inputClassName} value={query} onChange={e => setQuery(e.target.value)}
-              placeholder="e.g. Coyote Crossing" maxLength={80} disabled={busy} />
+              placeholder={fixtureMode ? "e.g. Fairway Demo" : "e.g. Coyote Crossing"} maxLength={80} disabled={busy} />
             <button className={primaryButtonClassName} disabled={busy || !cleanSearch(query)} type="submit">Search</button>
           </div>
         </form>
-        <p className="text-xs text-slate-500">Search and course selection each use one provider request. No calls are made while typing or switching tees.</p>
+        <p className="text-xs text-slate-500">{fixtureMode ? "Fictional fixture mode · zero GolfCourseAPI requests. Search Fairway Demo." : "Search and first course lookup use provider requests. Reopening loaded courses, staging, and switching tees use no additional requests."}</p>
         {busy ? <p role="status" className="text-sm text-slate-600">Loading course data…</p> : null}
         {error ? <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{error}</p> : null}
         {searched && !results.length ? <div className="space-y-2 text-sm text-slate-600">
@@ -104,7 +111,19 @@ export function CourseLibraryBrowser() {
       {detail ? <div className={appPanelClassName + " space-y-4 p-4 sm:p-6"}>
         <h2 className="text-xl font-semibold">{detail.courseName}</h2>
         <p className="text-sm text-slate-600">{locationText(detail)}</p>
-        <p className="text-xs text-slate-500">Source: GolfCourseAPI · {detail.providerCourseId} · verify against the course scorecard.</p>
+        <p className="text-xs text-slate-500">Source: {detail.provider === "fixture" ? "Fictional test data" : "GolfCourseAPI"} · {detail.providerCourseId} · verify against the course scorecard.</p>
+        {drafts && detail.tees.some(t => allowedSelections(t).length) ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
+          <p className="text-sm text-green-900">Stage all {detail.tees.length} rated tee configurations together in the temporary working library. Invalid layouts remain unavailable for event selection.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={primaryButtonClassName}
+              disabled={drafts.courses.some(c => draftCourseKey(c) === draftCourseKey(detail)) || drafts.courses.length >= MAX_DRAFT_COURSES}
+              onClick={() => drafts.stage(detail)}>
+              {drafts.courses.some(c => draftCourseKey(c) === draftCourseKey(detail)) ? "Course staged" : "Add to working library (preview)"}
+            </button>
+            {drafts.courses.some(c => draftCourseKey(c) === draftCourseKey(detail)) ? <Link href="/events" className={secondaryButtonClassName}>Configure event draft</Link> : null}
+          </div>
+          <p className="text-xs text-slate-600">No permanent import, no additional provider requests. The working library clears on full reload or team/account change.</p>
+        </div> : null}
         {!detail.tees.length ? <p role="status">No tee information supplied. Use manual course setup.</p> : <>
           <label htmlFor="library-tee" className="block text-sm font-semibold">Select rated tees</label>
           <select id="library-tee" value={teeKey} onChange={e => changeTee(e.target.value)} className={inputClassName}>

@@ -1,13 +1,18 @@
 import "server-only";
 
 import { CourseProviderError, fetchCourseProvider, type ProviderRequest } from "./provider";
+import { fixtureLookup } from "./fixtures";
 
 // Stage 1 is deliberately unavailable in deployed builds until license,
 // durable storage, distributed quota controls and production rollout are approved.
+export function courseLibraryFixturesEnabled() {
+  return process.env.NODE_ENV === "development" && process.env.GOLFCOURSE_LIBRARY_FIXTURES === "1";
+}
+
 export function courseLibraryEnabled() {
   return process.env.NODE_ENV === "development" &&
     process.env.GOLFCOURSE_LIBRARY_ENABLED === "1" &&
-    Boolean(process.env.GOLFCOURSE_API_KEY?.trim());
+    (courseLibraryFixturesEnabled() || Boolean(process.env.GOLFCOURSE_API_KEY?.trim()));
 }
 
 const guard = globalThis as typeof globalThis & {
@@ -16,6 +21,8 @@ const guard = globalThis as typeof globalThis & {
 
 export async function queryCourseLibrary(request: ProviderRequest) {
   if (!courseLibraryEnabled()) throw new CourseProviderError(503, "Course library preview is disabled.");
+  // Offline fixture mode takes precedence over the real provider even when a key is present.
+  if (courseLibraryFixturesEnabled()) return fixtureLookup(request);
   const now = Date.now();
   const day = new Date(now).toISOString().slice(0, 10);
   if (!guard.fshqCourseLibraryBudget || guard.fshqCourseLibraryBudget.day !== day) {
@@ -23,7 +30,9 @@ export async function queryCourseLibrary(request: ProviderRequest) {
   }
   const budget = guard.fshqCourseLibraryBudget;
   // Best effort in this single development process only. Provider enforces actual quota.
-  if (budget.count >= 25) throw new CourseProviderError(429, "Local daily testing budget reached. Check provider usage before resuming.");
+  const requestedCap = Number(process.env.GOLFCOURSE_LIBRARY_MAX_CALLS ?? "8");
+  const cap = Number.isInteger(requestedCap) && requestedCap >= 0 && requestedCap <= 18 ? requestedCap : 8;
+  if (budget.count >= cap) throw new CourseProviderError(429, "Local daily testing budget reached. Check provider usage before resuming.");
   if (now - budget.lastRequest < 1000) throw new CourseProviderError(429, "Please wait a moment before another lookup.");
   budget.count++;
   budget.lastRequest = now;

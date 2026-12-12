@@ -1,3 +1,4 @@
+import { courseLibraryEnabled } from "../../lib/course-library/server";
 import type { ReactNode } from "react";
 import { getCurrentTeam } from "../../lib/auth/get-current-team";
 import { getSupportAdminStatus } from "../../lib/auth/support-admin";
@@ -65,7 +66,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         : null;
 
   return (
-    <SiteShellFrame branding={branding} user={user}>
+    <SiteShellFrame branding={branding} user={user} courseDraftScope={courseLibraryEnabled() && currentTeam.data && (currentTeam.data.role === "coach" || currentTeam.data.role === "admin") ? currentTeam.data.user.id + ":" + currentTeam.data.team.id : null}>
       {children}
     </SiteShellFrame>
   );
