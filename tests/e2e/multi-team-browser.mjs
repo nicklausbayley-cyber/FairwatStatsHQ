@@ -63,6 +63,39 @@ try {
   await page.setViewportSize({width:1280,height:900});
   console.log("PASS: real browser verifies relocated team panel and individual profile panel, including mobile fit");
   await assertRoster("CI Boys Varsity Golf","Bradley","Gemma");
+  // Stage a fictional course through the actual authenticated UI, then
+  // configure an event via client-side navigation. No real provider key or quota.
+  let libraryRequests=0, eventWrites=0;
+  const countRequests=request=>{
+    const path=new URL(request.url()).pathname;
+    if(path==="/api/course-library") libraryRequests++;
+    if(path==="/api/events" && request.method()!=="GET") eventWrites++;
+  };
+  page.on("request",countRequests);
+  await page.goto(root+"/course-library",{waitUntil:"domcontentloaded"});
+  await page.getByLabel("Search course or club name").fill("Fairway Demo");
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await page.getByRole("button",{name:/Fairway Demo Championship/}).filter({hasText:"Example City"}).click();
+  await page.getByRole("button",{name:"Add to working library (preview)",exact:true}).click();
+  await page.getByRole("link",{name:"Configure event draft",exact:true}).click();
+  await page.waitForURL(url=>url.pathname==="/events");
+  await page.getByLabel("Event name",{exact:true}).fill("CI fictional library event");
+  await page.getByLabel("Event type",{exact:true}).selectOption("match");
+  await page.getByLabel("Event date",{exact:true}).fill("2027-04-15");
+  await page.getByLabel("Course source",{exact:true}).selectOption("fixture:demo0018");
+  await page.getByLabel("Rated tees",{exact:true}).selectOption("female:0");
+  await page.getByLabel("Holes played",{exact:true}).selectOption("back_9");
+  const card=page.getByRole("table",{name:"Event draft scorecard"});
+  await card.waitFor({state:"visible"});
+  assert.equal(await card.locator("tbody tr").count(),9);
+  assert.equal(await card.locator("tbody tr").first().locator("td").first().innerText(),"10");
+  assert.equal(await card.locator("tbody tr").last().locator("td").first().innerText(),"18");
+  await page.getByRole("button",{name:"Validate Draft (No Save)",exact:true}).click();
+  await page.getByText(/Draft looks valid: CI fictional library event/).waitFor({state:"visible"});
+  assert.equal(libraryRequests,2,"Search and detail only; no calls for staging or event selection");
+  assert.equal(eventWrites,0,"Event drafts must never write");
+  page.off("request",countRequests);
+  console.log("PASS: fictional library course, all rated tees, back-nine scorecard, no event write and exactly two offline lookups");
   const selector=page.getByRole("combobox",{name:"Active golf team"});
   await selector.waitFor({state:"visible"});
   assert.equal(await selector.inputValue(),fixture.teams.boys,
@@ -70,6 +103,10 @@ try {
   await selector.selectOption(fixture.teams.girls);
   await page.waitForURL(url=>url.pathname==="/dashboard",{timeout:45000});
   await page.getByText("CI Girls Varsity Golf",{exact:true}).first().waitFor({state:"visible"});
+  await page.getByRole("link",{name:"Courses",exact:true}).click();
+  await page.waitForURL(url=>url.pathname==="/courses");
+  await page.getByText("No courses staged.",{exact:false}).waitFor({state:"visible"});
+  console.log("PASS: changing teams cleared the temporary course library");
   await assertRoster("CI Girls Varsity Golf","Gemma","Bradley");
   assert.equal(await page.getByRole("combobox",{name:"Active golf team"}).inputValue(),
     fixture.teams.girls);

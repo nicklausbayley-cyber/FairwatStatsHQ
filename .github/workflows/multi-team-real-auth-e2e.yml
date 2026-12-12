@@ -24,6 +24,9 @@ jobs:
     env:
       SUPABASE_CLI: supabase@2.81.3
       NEXT_TELEMETRY_DISABLED: '1'
+      GOLFCOURSE_LIBRARY_ENABLED: '1'
+      GOLFCOURSE_LIBRARY_FIXTURES: '1'
+      GOLFCOURSE_LIBRARY_MAX_CALLS: '0'
       PLATFORM_ADMIN_EMAILS: ci-platform-owner@example.invalid # local fixture, not a real account
     steps:
       - name: Check out untrusted-free candidate branch
