@@ -1,0 +1,35 @@
+import { NextResponse } from "next/server";
+import { getCurrentTeam, authStatusCode } from "../../../lib/auth/get-current-team";
+import { isSameOriginRequest } from "../../../lib/auth/same-origin";
+import { cleanSearch, isProviderCourseId } from "../../../lib/course-library/model";
+import { CourseProviderError, type ProviderRequest } from "../../../lib/course-library/provider";
+import { courseLibraryEnabled, queryCourseLibrary } from "../../../lib/course-library/server";
+
+export const dynamic = "force-dynamic";
+const respond = (body: object, status = 200) =>
+  NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) return respond({ message: "Invalid request origin." }, 403);
+  const current = await getCurrentTeam();
+  if (!current.data) return respond({ message: "Sign in with an authorized team account." }, authStatusCode(current.status));
+  if (!courseLibraryEnabled()) return respond({ message: "Course library preview is disabled." }, 503);
+  let input: unknown;
+  try { input = await request.json(); } catch { return respond({ message: "Invalid request." }, 400); }
+  if (!input || typeof input !== "object" || Array.isArray(input)) return respond({ message: "Invalid request." }, 400);
+  const body = input as Record<string, unknown>;
+  let lookup: ProviderRequest;
+  if (body.type === "search") {
+    const query = cleanSearch(body.query);
+    if (!query) return respond({ message: "Enter a course name of 3–80 characters." }, 400);
+    lookup = { type: "search", query };
+  } else if (body.type === "detail" && isProviderCourseId(body.id)) {
+    lookup = { type: "detail", id: body.id };
+  } else return respond({ message: "Invalid course lookup." }, 400);
+  try {
+    return respond(await queryCourseLibrary(lookup));
+  } catch (error) {
+    if (error instanceof CourseProviderError) return respond({ message: error.message }, error.status);
+    return respond({ message: "Unable to load course data." }, 500);
+  }
+}
