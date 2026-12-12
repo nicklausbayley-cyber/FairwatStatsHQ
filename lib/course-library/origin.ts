@@ -20,6 +20,27 @@ function exactHttpsOrigin(value: string | null | undefined): string | null {
   }
 }
 
+// Some Codespaces proxy paths rewrite both Origin and Host to the local
+// HTTP address while preserving X-Forwarded-Proto: https.
+function isRewrittenLoopbackOrigin(request: Request, env: PreviewEnvironment): boolean {
+  if (env.CODESPACES !== "true") return false;
+  const value = request.headers.get("origin");
+  if (!value || request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() !== "https") return false;
+  try {
+    const url = new URL(value);
+    const host = request.headers.get("host")?.trim().toLowerCase();
+    const port = env.PORT || "3000";
+    return url.protocol === "http:" && url.origin === value &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) &&
+      url.port === port && url.host.toLowerCase() === host &&
+      request.headers.get("sec-fetch-site") === "same-origin" &&
+      request.headers.get("sec-fetch-mode") === "same-origin" &&
+      request.headers.get("sec-fetch-dest") === "empty";
+  } catch {
+    return false;
+  }
+}
+
 function configuredOrigin(env: PreviewEnvironment): string | null {
   const explicit = exactHttpsOrigin(env.GOLFCOURSE_LIBRARY_PREVIEW_ORIGIN?.trim());
   if (explicit) return explicit;
@@ -46,7 +67,8 @@ export function isCourseLibraryOrigin(request: Request, env: PreviewEnvironment)
   if (env.NODE_ENV !== "development" || env.GOLFCOURSE_LIBRARY_ENABLED !== "1") return false;
 
   const origin = exactHttpsOrigin(request.headers.get("origin"));
-  if (!origin || request.method !== "POST") return false;
+  const rewrittenLoopback = isRewrittenLoopbackOrigin(request, env);
+  if ((!origin && !rewrittenLoopback) || request.method !== "POST") return false;
   if (request.headers.get("x-fshq-course-library") !== "1") return false;
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return false;
 
@@ -64,7 +86,7 @@ export function isCourseLibraryOrigin(request: Request, env: PreviewEnvironment)
 
   // If the proxy strips fetch metadata, require the exact trusted origin
   // from server configuration, along with the JSON/custom-header checks.
-  return origin === configuredOrigin(env);
+  return origin !== null && origin === configuredOrigin(env);
 }
 
 export function courseLibraryOriginDiagnostic(request: Request, env: PreviewEnvironment) {

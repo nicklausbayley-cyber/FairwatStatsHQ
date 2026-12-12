@@ -104,3 +104,30 @@ test("proxy exception is development-only, explicitly enabled, and route-specifi
   }
   assert.equal(isSameOriginRequest(proxied(previewOrigin)), false);
 });
+
+test("Codespaces loopback HTTP origin with HTTPS forwarding matches the observed proxy request", () => {
+  const request = proxied("http://localhost:3000", {"x-forwarded-proto": "https"});
+  assert.equal(isSameOriginRequest(request), false);
+  assert.equal(isCourseLibraryOrigin(request, previewEnv), true);
+  assert.equal(isCourseLibraryOrigin(request, {...previewEnv, NODE_ENV: "production"}), false);
+  assert.equal(isCourseLibraryOrigin(request, {...previewEnv, GOLFCOURSE_LIBRARY_ENABLED: "0"}), false);
+  assert.equal(isCourseLibraryOrigin(request, {...previewEnv, CODESPACES: "false"}), false);
+});
+
+test("rewritten loopback exception requires matching host, local port and full same-origin browser proof", () => {
+  for (const [origin, overrides] of [
+    ["http://localhost:3001", {"host": "localhost:3001"}],
+    ["http://localhost:3000", {"host": "attacker.invalid"}],
+    ["http://attacker.invalid:3000", {"host": "attacker.invalid:3000"}],
+    ["http://localhost:3000/path", {}],
+    ["http://localhost:3000", {"sec-fetch-site": "cross-site"}],
+    ["http://localhost:3000", {"sec-fetch-site": null}],
+    ["http://localhost:3000", {"sec-fetch-mode": "cors"}],
+    ["http://localhost:3000", {"sec-fetch-mode": null}],
+    ["http://localhost:3000", {"sec-fetch-dest": null}],
+    ["http://localhost:3000", {"x-fshq-course-library": null}],
+    ["http://localhost:3000", {"content-type": "text/plain"}]
+  ] as Array<[string, Record<string, string | null>]>) {
+    assert.equal(isCourseLibraryOrigin(proxied(origin, {"x-forwarded-proto": "https", ...overrides}), previewEnv), false);
+  }
+});
