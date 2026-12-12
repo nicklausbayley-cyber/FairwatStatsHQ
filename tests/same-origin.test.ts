@@ -42,42 +42,65 @@ test("malicious origins and malformed headers are rejected", () => {
 
 const previewEnv = {
   NODE_ENV: "development",
+  GOLFCOURSE_LIBRARY_ENABLED: "1",
   CODESPACES: "true",
   CODESPACE_NAME: "example-codespace",
   GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "app.github.dev"
 };
 const previewOrigin = "https://example-codespace-3000.app.github.dev";
-function proxied(origin: string | null, fetchSite: string | undefined = "same-origin") {
-  return req(origin, "localhost:3000", { protocol: "http", fetchSite });
+function proxied(origin: string | null, overrides: Record<string, string | null> = {}) {
+  const headers = new Headers({
+    host: "localhost:3000",
+    "x-forwarded-proto": "http",
+    "sec-fetch-site": "same-origin",
+    "sec-fetch-mode": "same-origin",
+    "sec-fetch-dest": "empty",
+    "content-type": "application/json",
+    "x-fshq-course-library": "1"
+  });
+  if (origin !== null) headers.set("origin", origin);
+  for (const [name, value] of Object.entries(overrides)) {
+    if (value === null) headers.delete(name);
+    else headers.set(name, value);
+  }
+  return new Request("http://localhost:3000/api/course-library", { method: "POST", headers });
 }
 
-test("course library accepts the exact Codespaces HTTPS origin behind a local HTTP proxy", () => {
+test("course library accepts authenticated-browser-compatible same-origin metadata despite a rewritten proxy host", () => {
   assert.equal(isSameOriginRequest(proxied(previewOrigin)), false);
   assert.equal(isCourseLibraryOrigin(proxied(previewOrigin), previewEnv), true);
-  assert.equal(isCourseLibraryOrigin(proxied("https://example-codespace-3001.app.github.dev"), { ...previewEnv, PORT: "3001" }), true);
+  assert.equal(isCourseLibraryOrigin(proxied("https://example-codespace-3001.app.github.dev"), {
+    NODE_ENV: "development", GOLFCOURSE_LIBRARY_ENABLED: "1"
+  }), true);
   assert.equal(isCourseLibraryOrigin(req("http://127.0.0.1:3000", "127.0.0.1:3000"), {}), true);
 });
 
-test("Codespaces exception rejects other origins, ports, schemes and cross-site browser requests", () => {
-  for (const origin of [
-    null, "null", "https://different-codespace-3000.app.github.dev",
-    "https://example-codespace-3001.app.github.dev",
-    "https://example-codespace-3000.app.github.dev.attacker.invalid",
-    "https://attacker.invalid", "http://example-codespace-3000.app.github.dev",
-    previewOrigin + "/path", previewOrigin + "@attacker.invalid"
-  ]) {
+test("development proxy exception rejects opaque/malformed origins and cross-origin browser contexts", () => {
+  for (const origin of [null, "null", "http://example-codespace-3000.app.github.dev",
+    previewOrigin + "/path", previewOrigin + "@attacker.invalid"]) {
     assert.equal(isCourseLibraryOrigin(proxied(origin), previewEnv), false, String(origin));
   }
-  for (const fetchSite of ["same-site", "cross-site", "none", ""]) {
-    assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, fetchSite), previewEnv), false, fetchSite);
-  }
+  for (const headers of [
+    {"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}, {"sec-fetch-site": "none"},
+    {"sec-fetch-mode": "cors"}, {"sec-fetch-mode": "navigate"}, {"sec-fetch-dest": "document"},
+    {"x-fshq-course-library": null}, {"content-type": "text/plain"}
+  ]) assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, headers), previewEnv), false);
 });
 
-test("Codespaces exception is development-only and requires trusted server configuration", () => {
-  for (const env of [
-    {}, { ...previewEnv, NODE_ENV: "production" }, { ...previewEnv, CODESPACES: "false" },
-    { ...previewEnv, CODESPACE_NAME: undefined },
-    { ...previewEnv, GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: undefined },
-    { ...previewEnv, PORT: "3000/other" }, { ...previewEnv, PORT: "65536" }
-  ]) assert.equal(isCourseLibraryOrigin(proxied(previewOrigin), env), false);
+test("if fetch metadata is absent the exact trusted configured origin is required", () => {
+  const missing = {"sec-fetch-site": null, "sec-fetch-mode": null, "sec-fetch-dest": null};
+  assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, missing), previewEnv), true);
+  assert.equal(isCourseLibraryOrigin(proxied("https://different-codespace-3000.app.github.dev", missing), previewEnv), false);
+  assert.equal(isCourseLibraryOrigin(proxied("https://example-codespace-3001.app.github.dev", missing), previewEnv), false);
+  assert.equal(isCourseLibraryOrigin(proxied("https://attacker.invalid", {...missing, "x-forwarded-host": "attacker.invalid"}), previewEnv), false);
+  assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, missing), {NODE_ENV: "development", GOLFCOURSE_LIBRARY_ENABLED: "1"}), false);
+  assert.equal(isCourseLibraryOrigin(proxied("https://preview.example.invalid", missing), {...previewEnv, GOLFCOURSE_LIBRARY_PREVIEW_ORIGIN: "https://preview.example.invalid"}), true);
+  assert.equal(isCourseLibraryOrigin(proxied("https://preview.example.invalid", {...missing, "sec-fetch-site":"cross-site"}), {...previewEnv, GOLFCOURSE_LIBRARY_PREVIEW_ORIGIN: "https://preview.example.invalid"}), false);
+});
+
+test("proxy exception is development-only, explicitly enabled, and route-specific", () => {
+  for (const env of [{}, {...previewEnv, NODE_ENV:"production"}, {...previewEnv, GOLFCOURSE_LIBRARY_ENABLED:"0"}]) {
+    assert.equal(isCourseLibraryOrigin(proxied(previewOrigin), env), false);
+  }
+  assert.equal(isSameOriginRequest(proxied(previewOrigin)), false);
 });

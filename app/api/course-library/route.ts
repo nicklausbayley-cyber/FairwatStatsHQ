@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentTeam, authStatusCode } from "../../../lib/auth/get-current-team";
-import { isCourseLibraryOrigin } from "../../../lib/course-library/origin";
+import { isCourseLibraryOrigin, courseLibraryOriginDiagnostic } from "../../../lib/course-library/origin";
 import { cleanSearch, isProviderCourseId } from "../../../lib/course-library/model";
 import { CourseProviderError, type ProviderRequest } from "../../../lib/course-library/provider";
 import { courseLibraryEnabled, queryCourseLibrary } from "../../../lib/course-library/server";
@@ -10,7 +10,13 @@ const respond = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
 export async function POST(request: Request) {
-  if (!isCourseLibraryOrigin(request, process.env)) return respond({ message: "Invalid request origin." }, 403);
+  if (!isCourseLibraryOrigin(request, process.env)) {
+    if (process.env.NODE_ENV === "development" && process.env.GOLFCOURSE_LIBRARY_ENABLED === "1") {
+      // Only selected origin metadata; never cookies, tokens, bodies or API keys.
+      console.warn("[course-library] Origin rejected", courseLibraryOriginDiagnostic(request, process.env));
+    }
+    return respond({ message: "Invalid request origin (course library preview). Check the development terminal." }, 403);
+  }
   const current = await getCurrentTeam();
   if (!current.data) return respond({ message: "Sign in with an authorized team account." }, authStatusCode(current.status));
   if (!courseLibraryEnabled()) return respond({ message: "Course library preview is disabled." }, 503);

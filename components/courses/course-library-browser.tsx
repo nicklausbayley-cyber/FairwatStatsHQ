@@ -7,8 +7,8 @@ import { appPanelClassName, inputClassName, primaryButtonClassName, secondaryBut
 type LookupResult = { type: "search"; courses: CourseSummary[] } | { type: "detail"; course: CourseDetail };
 async function lookup(body: { type: "search"; query: string } | { type: "detail"; id: string }): Promise<LookupResult> {
   const response = await fetch("/api/course-library", {
-    method: "POST", credentials: "same-origin", cache: "no-store",
-    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
+    headers: { "Content-Type": "application/json", "X-FSHQ-Course-Library": "1" }, body: JSON.stringify(body)
   });
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : "Course lookup failed.");

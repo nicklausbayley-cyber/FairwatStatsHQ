@@ -2,33 +2,81 @@ import { isSameOriginRequest } from "../auth/same-origin";
 
 type PreviewEnvironment = {
   NODE_ENV?: string;
+  GOLFCOURSE_LIBRARY_ENABLED?: string;
+  GOLFCOURSE_LIBRARY_PREVIEW_ORIGIN?: string;
   CODESPACES?: string;
   CODESPACE_NAME?: string;
   GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN?: string;
   PORT?: string;
 };
 
-/**
- * Codespaces terminates public HTTPS before proxying to the local dev server.
- * Use the exact public origin derived from trusted environment configuration,
- * never a wildcard or a client-supplied forwarded host. Keep this exception
- * limited to the development-only library and same-origin browser fetches.
- */
-export function isCourseLibraryOrigin(
-  request: Request,
-  env: PreviewEnvironment
-): boolean {
-  if (isSameOriginRequest(request)) return true;
-  if (env.NODE_ENV !== "development" || env.CODESPACES !== "true") return false;
-  if (request.headers.get("sec-fetch-site") !== "same-origin") return false;
+function exactHttpsOrigin(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.origin === value ? value : null;
+  } catch {
+    return null;
+  }
+}
 
+function configuredOrigin(env: PreviewEnvironment): string | null {
+  const explicit = exactHttpsOrigin(env.GOLFCOURSE_LIBRARY_PREVIEW_ORIGIN?.trim());
+  if (explicit) return explicit;
   const name = env.CODESPACE_NAME;
   const domain = env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN;
   const port = env.PORT || "3000";
-  if (!name || !domain || !/^[a-z0-9-]+$/i.test(name)) return false;
-  if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(domain)) return false;
-  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return false;
+  if (env.CODESPACES !== "true" || !name || !domain || !/^[a-z0-9-]+$/i.test(name)) return null;
+  if (!/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(domain)) return null;
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return null;
+  return exactHttpsOrigin(`https://${name}-${Number(port)}.${domain}`.toLowerCase());
+}
 
-  const expected = `https://${name}-${Number(port)}.${domain}`.toLowerCase();
-  return request.headers.get("origin") === expected;
+/**
+ * Keep the ordinary origin guard for normal hosting. In the opted-in
+ * development-only course library, a forwarded browser request can have
+ * rewritten Host/protocol headers. The UI explicitly uses fetch with
+ * mode:"same-origin" and a custom header; a cross-origin browser cannot
+ * send that request as same-origin or forge Sec-Fetch-* metadata.
+ * This route has no CORS allowance and never writes team data.
+ * Never trust X-Forwarded-Host as the source of an allowed origin.
+ */
+export function isCourseLibraryOrigin(request: Request, env: PreviewEnvironment): boolean {
+  if (isSameOriginRequest(request)) return true;
+  if (env.NODE_ENV !== "development" || env.GOLFCOURSE_LIBRARY_ENABLED !== "1") return false;
+
+  const origin = exactHttpsOrigin(request.headers.get("origin"));
+  if (!origin || request.method !== "POST") return false;
+  if (request.headers.get("x-fshq-course-library") !== "1") return false;
+  if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return false;
+
+  const site = request.headers.get("sec-fetch-site");
+  const mode = request.headers.get("sec-fetch-mode");
+  const dest = request.headers.get("sec-fetch-dest");
+  // An explicit cross-origin/non-fetch context is never accepted.
+  if (site && site !== "same-origin") return false;
+  if (mode && mode !== "same-origin") return false;
+  if (dest && dest !== "empty") return false;
+
+  // Modern browser proof does not depend on the Codespaces proxy headers
+  // or on a particular forwarded port/domain configuration.
+  if (site === "same-origin" && mode === "same-origin" && dest === "empty") return true;
+
+  // If the proxy strips fetch metadata, require the exact trusted origin
+  // from server configuration, along with the JSON/custom-header checks.
+  return origin === configuredOrigin(env);
+}
+
+export function courseLibraryOriginDiagnostic(request: Request, env: PreviewEnvironment) {
+  const header = (name: string) => request.headers.get(name)?.slice(0, 180) ?? null;
+  return {
+    origin: header("origin"),
+    host: header("host"),
+    forwardedProto: header("x-forwarded-proto"),
+    fetchSite: header("sec-fetch-site"),
+    fetchMode: header("sec-fetch-mode"),
+    fetchDest: header("sec-fetch-dest"),
+    previewMarkerPresent: request.headers.get("x-fshq-course-library") === "1",
+    configuredOrigin: configuredOrigin(env)
+  };
 }
