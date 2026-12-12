@@ -84,7 +84,7 @@ test("development proxy exception rejects opaque/malformed origins and cross-ori
     {"sec-fetch-site": "cross-site"}, {"sec-fetch-site": "same-site"}, {"sec-fetch-site": "none"},
     {"sec-fetch-mode": "cors"}, {"sec-fetch-mode": "navigate"}, {"sec-fetch-dest": "document"},
     {"x-fshq-course-library": null}, {"content-type": "text/plain"}
-  ]) assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, headers), previewEnv), false);
+  ] as Array<Record<string, string | null>>) assert.equal(isCourseLibraryOrigin(proxied(previewOrigin, headers), previewEnv), false);
 });
 
 test("if fetch metadata is absent the exact trusted configured origin is required", () => {

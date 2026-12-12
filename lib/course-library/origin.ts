@@ -92,6 +92,14 @@ export function isCourseLibraryOrigin(request: Request, env: PreviewEnvironment)
 export function courseLibraryOriginDiagnostic(request: Request, env: PreviewEnvironment) {
   const header = (name: string) => request.headers.get(name)?.slice(0, 180) ?? null;
   return {
+    revision: "loopback-v2",
+    development: env.NODE_ENV === "development",
+    enabled: env.GOLFCOURSE_LIBRARY_ENABLED === "1",
+    codespaces: env.CODESPACES === "true",
+    configuredPort: env.PORT || "3000",
+    rewrittenLoopback: isRewrittenLoopbackOrigin(request, env),
+    method: request.method,
+    contentType: header("content-type"),
     origin: header("origin"),
     host: header("host"),
     forwardedProto: header("x-forwarded-proto"),
