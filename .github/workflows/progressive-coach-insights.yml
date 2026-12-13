@@ -13,6 +13,7 @@ on:
       - 'app/api/course-library/**'
       - 'tests/course-library.test.ts'
       - 'tests/course-drafts.test.ts'
+      - 'tests/course-storage.test.ts'
       - 'components/courses/course-draft*.tsx'
       - 'components/events/draft-event-course-fields.tsx'
       - 'components/events/add-event-form.tsx'

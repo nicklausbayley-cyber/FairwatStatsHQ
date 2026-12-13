@@ -7,8 +7,8 @@ import { draftCourseKey, MAX_DRAFT_COURSES } from "../../lib/course-library/draf
 import { allowedSelections, cleanSearch, compactSearch, selectScorecard, type CourseDetail, type CourseSummary, type HoleSelection } from "../../lib/course-library/model";
 import { appPanelClassName, inputClassName, primaryButtonClassName, secondaryButtonClassName } from "../ui/primitives";
 
-type LookupResult = { type: "search"; courses: CourseSummary[] } | { type: "detail"; course: CourseDetail };
-async function lookup(body: { type: "search"; query: string } | { type: "detail"; id: string }): Promise<LookupResult> {
+type LookupResult = { type: "search"; courses: CourseSummary[]; source?: "library" | "provider" | "fixture" } | { type: "detail"; course: CourseDetail };
+async function lookup(body: { type: "search"; query: string; forceProvider?: boolean } | { type: "detail"; id: string }): Promise<LookupResult> {
   const response = await fetch("/api/course-library", {
     method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
     headers: { "Content-Type": "application/json", "X-FSHQ-Course-Library": "1" }, body: JSON.stringify(body)
@@ -26,7 +26,7 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser({fixtureMode = false}: {fixtureMode?: boolean}) {
+export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}: {fixtureMode?: boolean; storageMode?: boolean}) {
   const drafts = useCourseDrafts();
   const [sessionDetails, setSessionDetails] = useState<CourseDetail[]>([]);
   const [query, setQuery] = useState("");
@@ -38,21 +38,22 @@ export function CourseLibraryBrowser({fixtureMode = false}: {fixtureMode?: boole
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
+  const [source, setSource] = useState<"library" | "provider" | "fixture" | undefined>();
   const tee = detail?.tees.find(t => t.key === teeKey);
   const options = tee ? allowedSelections(tee) : [];
   const scorecard = detail ? selectScorecard(detail, teeKey, selection) : null;
   const retry = searched && !results.length ? compactSearch(lastQuery) : null;
 
-  async function search(value: string) {
+  async function search(value: string, forceProvider = false) {
     if (busy) return;
     const q = cleanSearch(value);
     if (!q) { setError("Enter at least three characters (up to 80)."); return; }
     setQuery(q); setLastQuery(q); setBusy(true); setError(""); setDetail(null);
-    setTeeKey(""); setResults([]); setSearched(false);
+    setTeeKey(""); setResults([]); setSearched(false); setSource(undefined);
     try {
-      const result = await lookup({ type: "search", query: q });
+      const result = await lookup({ type: "search", query: q, forceProvider });
       if (result.type !== "search") throw new Error("Unexpected search result.");
-      setResults(result.courses); setSearched(true);
+      setResults(result.courses); setSource(result.source); setSearched(true);
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed."); }
     finally { setBusy(false); }
   }
@@ -96,6 +97,7 @@ export function CourseLibraryBrowser({fixtureMode = false}: {fixtureMode?: boole
           <p>No matching courses. Try an alternate spelling or club name. Manual course setup remains available.</p>
           {retry ? <button type="button" className={secondaryButtonClassName} disabled={busy} onClick={() => void search(retry)}>Try “{retry}”</button> : null}
         </div> : null}
+        {storageMode && source === "library" ? <div className="rounded-md bg-green-50 p-3 text-sm text-green-900 space-y-2"><p>Found in the shared library · no live provider request.</p><button type="button" className={secondaryButtonClassName} disabled={busy} onClick={()=>void search(lastQuery,true)}>Search for more courses with this name</button></div> : null}
         {results.length ? <div className="space-y-2">
           <h2 className="font-semibold">Search results ({results.length})</h2>
           {results.map(course => <button key={course.providerCourseId} type="button" disabled={busy}

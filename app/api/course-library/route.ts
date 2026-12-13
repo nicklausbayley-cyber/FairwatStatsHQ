@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     lookup = { type: "detail", id: body.id };
   } else return respond({ message: "Invalid course lookup." }, 400);
   try {
-    return respond(await queryCourseLibrary(lookup));
+    return respond(await queryCourseLibrary(lookup, lookup.type === "search" && body.forceProvider === true));
   } catch (error) {
     if (error instanceof CourseProviderError) return respond({ message: error.message }, error.status);
     return respond({ message: "Unable to load course data." }, 500);

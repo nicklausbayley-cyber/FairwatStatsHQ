@@ -2,6 +2,8 @@ import "server-only";
 
 import { CourseProviderError, fetchCourseProvider, type ProviderRequest } from "./provider";
 import { fixtureLookup } from "./fixtures";
+import { configuredCallCap, lookupWithStorage } from "./storage";
+import { createCourseLibraryStore } from "./storage-server";
 
 // Stage 1 is deliberately unavailable in deployed builds until license,
 // durable storage, distributed quota controls and production rollout are approved.
@@ -19,8 +21,33 @@ const guard = globalThis as typeof globalThis & {
   fshqCourseLibraryBudget?: { day: string; count: number; lastRequest: number };
 };
 
-export async function queryCourseLibrary(request: ProviderRequest) {
+// Durable storage is deliberately opt-in, and this branch remains dev-only.
+export function courseLibraryStorageEnabled() {
+  if(!courseLibraryEnabled()||process.env.GOLFCOURSE_LIBRARY_STORAGE!=="1")return false;
+  if(courseLibraryFixturesEnabled()){
+    // Synthetic reference records must never be written to hosted Supabase.
+    try {
+      const url=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??"");
+      return url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);
+    } catch { return false; }
+  }
+  return process.env.GOLFCOURSE_LIBRARY_REUSE_APPROVED==="1" &&
+    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
+export async function queryCourseLibrary(request: ProviderRequest, forceProvider = false) {
   if (!courseLibraryEnabled()) throw new CourseProviderError(503, "Course library preview is disabled.");
+  if(process.env.GOLFCOURSE_LIBRARY_STORAGE==="1"&&!courseLibraryStorageEnabled()) {
+    throw new CourseProviderError(503,"Shared storage is not authorized in this environment. Use the read-only preview or a disposable local database.");
+  }
+  if(courseLibraryStorageEnabled()) {
+    const fixture=courseLibraryFixturesEnabled();
+    return lookupWithStorage(request,{
+      store:createCourseLibraryStore(),provider:fixture?"fixture":"golfcourseapi",
+      fetchSource:fixture?async r=>fixtureLookup(r):r=>fetchCourseProvider(r,process.env.GOLFCOURSE_API_KEY!),
+      cap:configuredCallCap(process.env.GOLFCOURSE_LIBRARY_PLAN,process.env.GOLFCOURSE_LIBRARY_MAX_CALLS),forceProvider
+    });
+  }
   // Offline fixture mode takes precedence over the real provider even when a key is present.
   if (courseLibraryFixturesEnabled()) return fixtureLookup(request);
   const now = Date.now();

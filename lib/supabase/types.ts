@@ -470,6 +470,10 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      course_library_search: { Args: {p_provider:string;p_query:string}; Returns:Json };
+      course_library_detail: { Args: {p_provider:string;p_course_id:string}; Returns:Json };
+      course_library_save: { Args: {p_provider:string;p_course_id:string;p_hash:string;p_search:string;p_payload:Json}; Returns:string };
+      course_library_reserve: { Args: {p_cap:number}; Returns:boolean };
       revoke_staff_team_access: {
         Args: {
           target_user_id: string;

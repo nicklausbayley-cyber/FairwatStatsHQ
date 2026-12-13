@@ -19,7 +19,8 @@
     "coach-insights-progressive.test.ts",
     "shot-tendencies.test.ts",
     "course-library.test.ts",
-    "course-drafts.test.ts"
+    "course-drafts.test.ts",
+    "course-storage.test.ts"
   ],
   "exclude": [
     "../node_modules",
