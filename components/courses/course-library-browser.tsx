@@ -1,5 +1,7 @@
 "use client";
 
+import type {TeamLibraryCourse} from "../../lib/course-library/favorites";
+import {SaveTeamCourse} from "./save-team-course";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCourseDrafts } from "./course-draft-context";
@@ -26,7 +28,7 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void}) {
+export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard,savedCourses=[],favoriteTeamId}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void; savedCourses?:TeamLibraryCourse[];favoriteTeamId?:string}) {
   const drafts = useCourseDrafts();
   const [hydrated,setHydrated]=useState(false);
   useEffect(()=>setHydrated(true),[]);
@@ -63,7 +65,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
     if (busy) return;
     setBusy(true); setError(""); setDetail(null); setTeeKey("");
     try {
-      const cached = [...(drafts?.courses ?? []), ...sessionDetails].find(c => c.providerCourseId === id && c.provider === (fixtureMode ? "fixture" : "golfcourseapi"));
+      const cached = [...(drafts?.courses ?? []), ...sessionDetails,...savedCourses.map(r=>r.course)].find(c => c.providerCourseId === id && c.provider === (fixtureMode ? "fixture" : "golfcourseapi"));
       const result: LookupResult = cached ? {type:"detail",course:cached} : await lookup({ type: "detail", id });
       if (result.type !== "detail") throw new Error("Unexpected course result.");
       setDetail(result.course);
@@ -84,6 +86,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
   return (
     <div className="space-y-5">
       <div className={appPanelClassName + " space-y-4 p-4 sm:p-6"}>
+        {savedCourses.length?<section className="space-y-2"><h2 className="font-semibold">My Team's Courses — saved library</h2><p className="text-xs text-slate-500">Open saved courses without a provider lookup.</p>{savedCourses.map(row=><button key={draftCourseKey(row.course)} type="button" className={secondaryButtonClassName} disabled={!hydrated||busy} onClick={()=>void openCourse(row.course.providerCourseId)}>{row.course.courseName} · {locationText(row.course)}</button>)}</section>:null}
         <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search(query); }}>
           <label htmlFor="course-query" className="block text-sm font-semibold">Search course or club name</label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -116,6 +119,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
         <h2 className="text-xl font-semibold">{detail.courseName}</h2>
         <p className="text-sm text-slate-600">{locationText(detail)}</p>
         <p className="text-xs text-slate-500">Source: {detail.provider === "fixture" ? "Fictional test data" : "GolfCourseAPI"} · {detail.providerCourseId} · verify against the course scorecard.</p>
+        {favoriteTeamId&&detail.versionId&&detail.tees.some(t=>allowedSelections(t).length)?<SaveTeamCourse key={draftCourseKey(detail)} course={detail} teamId={favoriteTeamId} saved={savedCourses.some(r=>draftCourseKey(r.course)===draftCourseKey(detail))}/>:null}
         {!onUseScorecard && drafts && detail.tees.some(t => allowedSelections(t).length) ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
           <p className="text-sm text-green-900">Stage all {detail.tees.length} rated tee configurations together in the temporary working library. Invalid layouts remain unavailable for event selection.</p>
           <div className="flex flex-wrap gap-2">

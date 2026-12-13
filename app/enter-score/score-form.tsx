@@ -88,6 +88,7 @@ export type ScoreFormProps = {
   libraryEvent?:SavedLibraryEvent;
   libraryEvents?:SavedLibraryEvent[];
   libraryLocalWrites?:boolean;
+  savedLibraryCourses?:import("../../lib/course-library/favorites").TeamLibraryCourse[];
   offseasonPreview?: boolean;
   offseasonPersist?: boolean;
 };

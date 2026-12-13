@@ -25,7 +25,7 @@ export function CourseLibraryScoreEntry({fixtureMode,storageMode,...props}: Scor
       <p className="text-xs text-slate-500">Choose an independent round's course, rated tee and holes. Selecting a new scorecard resets unsaved scores.</p>
     </div>
     {props.libraryLocalWrites&&props.libraryEvents?.length?<label className="block space-y-1"><span className="text-sm font-semibold">Saved library event (local test)</span><select aria-label="Saved library event (local test)" className={inputClassName} value={savedEvent?.id??""} onChange={e=>{const event=props.libraryEvents?.find(item=>item.id===e.target.value);setCard(undefined);setSavedEvent(event);setChoosing(false);setRevision(v=>v+1);}}><option value="">Independent round / team course</option>{props.libraryEvents.map(e=><option key={e.id} value={e.id}>{e.name} ({e.eventDate})</option>)}</select></label>:null}
-    {choosing ? <CourseLibraryBrowser fixtureMode={fixtureMode} storageMode={storageMode} onUseScorecard={reset}/> : null}
+    {choosing ? <CourseLibraryBrowser fixtureMode={fixtureMode} storageMode={storageMode} savedCourses={props.savedLibraryCourses} onUseScorecard={reset}/> : null}
     <ScoreForm key={revision} {...props} libraryScorecard={card} libraryEvent={savedEvent}/>
   </div>;
 }

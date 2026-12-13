@@ -234,8 +234,8 @@ export function CourseManager({ courses }: { courses: CourseSummary[] }) {
     <section className="space-y-6">
       <PageHeader
         eyebrow="Course Setup"
-        title="Courses"
-        description="Build course records with hole-by-hole par, handicap, and yardage for score entry."
+        title="My Team’s Courses — manual setup"
+        description="Your existing configured courses, with hole-by-hole par, handicap and yardage. Manual course setup remains available."
         meta={<Badge>{courses.length} courses</Badge>}
       />
 

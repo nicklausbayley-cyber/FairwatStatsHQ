@@ -1,5 +1,6 @@
 "use client";
 
+import {mergeSavedAndDraftCourses,type TeamLibraryCourse} from "../../lib/course-library/favorites";
 import { libraryReference } from "../../lib/course-library/records";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -81,16 +82,19 @@ export function AddEventForm({
   courses,
   previewReadOnly = false,
   libraryLocalWrites=false,
-  teamId
+  teamId,
+  savedLibraryCourses=[]
 }: {
   activeSeasonName: string | null;
   courses: EventCourseOption[];
   previewReadOnly?: boolean;
   libraryLocalWrites?: boolean;
   teamId?: string;
+  savedLibraryCourses?:TeamLibraryCourse[];
 }) {
   const router = useRouter();
   const drafts = useCourseDrafts();
+  const availableLibraryCourses=mergeSavedAndDraftCourses(savedLibraryCourses,drafts?.courses??[]);
   const [saveLocal,setSaveLocal]=useState(false);
   const [draftChoice, setDraftChoice] = useState<DraftChoice>(emptyDraftChoice);
   const usingLibrary = previewReadOnly && Boolean(draftChoice.courseKey);
@@ -116,7 +120,7 @@ export function AddEventForm({
       return;
     }
     if (usingLibrary) {
-      const card = draftScorecard(drafts?.courses ?? [], draftChoice);
+      const card = draftScorecard(availableLibraryCourses, draftChoice);
       if (!card) { setMessage({type:"error",text:"Choose a staged course, rated tee and valid hole selection."}); return; }
       if(libraryLocalWrites&&saveLocal){
         setIsSubmitting(true);
@@ -253,7 +257,7 @@ export function AddEventForm({
               />
             </label>
 
-            {previewReadOnly && drafts ? <DraftEventCourseFields localWrites={libraryLocalWrites} courses={drafts.courses} value={draftChoice} onChange={setDraftChoice} /> : null}
+            {previewReadOnly && drafts ? <DraftEventCourseFields localWrites={libraryLocalWrites} courses={availableLibraryCourses} value={draftChoice} onChange={setDraftChoice} /> : null}
             {!usingLibrary ? <EventCourseFields
               courses={courses}
               value={form}

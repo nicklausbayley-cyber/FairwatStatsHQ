@@ -488,6 +488,8 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      team_library_list: {Args:{p_actor:string;p_team:string;p_provider:string};Returns:Json};
+      team_library_change: {Args:{p_actor:string;p_team:string;p_provider:string;p_course_id:string;p_action:string;p_manual_id:string|null};Returns:boolean};
       course_library_version: {Args:{p_version:string};Returns:Json};
       library_create_event: {Args:{p_actor:string;p_team:string;p_name:string;p_type:Database['public']['Enums']['event_type'];p_date:string;p_card:Json};Returns:string};
       library_save_round: {Args:{p_actor:string;p_team:string;p_player:string;p_event:string|null;p_card:Json;p_payload:Json};Returns:string};

@@ -1,3 +1,4 @@
+import type {TeamLibraryCourse} from "../../lib/course-library/favorites";
 import type { EventsData } from "../../lib/events/events";
 import { AddEventForm } from "./add-event-form";
 import { EventsTable } from "./events-table";
@@ -9,6 +10,7 @@ type EventsListProps = {
   previewReadOnly?: boolean;
   libraryLocalWrites?: boolean;
   teamId?: string;
+  savedLibraryCourses?:TeamLibraryCourse[];
 };
 
 export function EventsList({
@@ -16,7 +18,8 @@ export function EventsList({
   showAddEventForm = false,
   previewReadOnly = false,
   libraryLocalWrites=false,
-  teamId
+  teamId,
+  savedLibraryCourses=[]
 }: EventsListProps) {
   return (
     <section className="space-y-6">
@@ -49,7 +52,7 @@ export function EventsList({
       ) : null}
 
       {eventsData.status === "ready" && showAddEventForm ? (
-        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} />
+        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
 
       {eventsData.status === "error" ? (

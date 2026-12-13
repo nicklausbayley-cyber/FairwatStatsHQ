@@ -1,3 +1,4 @@
+import {getTeamFavorites} from "../../lib/course-library/favorites-server";
 import { libraryLocalWritesEnabled } from "../../lib/course-library/persistence";
 import type {SavedLibraryEvent} from "../../lib/course-library/records";
 import type {CourseScorecard} from "../../lib/course-library/model";
@@ -252,6 +253,7 @@ export default async function EnterScorePage() {
     );
   }
 
+  const favorites=await getTeamFavorites(currentTeam);
   const localWrites=libraryLocalWritesEnabled();
   const libraryEvents:SavedLibraryEvent[]=[];
   if(localWrites&&scoreEntry.events.length){
@@ -286,6 +288,7 @@ export default async function EnterScorePage() {
           players={scoreEntry.players}
           events={scoreEntry.events.filter(e=>!libraryEvents.some(saved=>saved.id===e.id))}
           libraryEvents={libraryEvents}
+          savedLibraryCourses={favorites.rows}
           libraryLocalWrites={localWrites}
           courses={scoreEntry.courses}
           isPlayerEntryLocked={scoreEntry.isPlayerEntryLocked}
