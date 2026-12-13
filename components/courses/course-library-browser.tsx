@@ -1,6 +1,7 @@
 "use client";
 
 import type {TeamLibraryCourse} from "../../lib/course-library/favorites";
+import type {SupportCourseTarget} from "../../lib/support/course-library-client";
 import {SaveTeamCourse} from "./save-team-course";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,10 +11,10 @@ import { allowedSelections, cleanSearch, compactSearch, selectScorecard, type Co
 import { appPanelClassName, inputClassName, primaryButtonClassName, secondaryButtonClassName } from "../ui/primitives";
 
 type LookupResult = { type: "search"; courses: CourseSummary[]; source?: "library" | "provider" | "fixture" } | { type: "detail"; course: CourseDetail };
-async function lookup(body: { type: "search"; query: string; forceProvider?: boolean } | { type: "detail"; id: string }): Promise<LookupResult> {
-  const response = await fetch("/api/course-library", {
+async function lookup(body: { type: "search"; query: string; forceProvider?: boolean } | { type: "detail"; id: string }, supportTarget?:SupportCourseTarget): Promise<LookupResult> {
+  const response = await fetch(supportTarget?"/api/support/course-library":"/api/course-library", {
     method: "POST", mode: "same-origin", credentials: "same-origin", cache: "no-store", redirect: "error",
-    headers: { "Content-Type": "application/json", "X-FSHQ-Course-Library": "1" }, body: JSON.stringify(body)
+    headers: { "Content-Type": "application/json", "X-FSHQ-Course-Library": "1" }, body: JSON.stringify(supportTarget?{...body,teamId:supportTarget.id}:body)
   });
   const data = await response.json();
   if (!response.ok) throw new Error(typeof data.message === "string" ? data.message : "Course lookup failed.");
@@ -28,8 +29,9 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard,savedCourses=[],favoriteTeamId,productionMode=false}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void; savedCourses?:TeamLibraryCourse[];favoriteTeamId?:string;productionMode?:boolean}) {
-  const drafts = useCourseDrafts();
+export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard,savedCourses=[],favoriteTeamId,productionMode=false,supportTarget}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void; savedCourses?:TeamLibraryCourse[];favoriteTeamId?:string;productionMode?:boolean;supportTarget?:SupportCourseTarget}) {
+  const teamDrafts = useCourseDrafts();
+  const drafts=supportTarget?undefined:teamDrafts;
   const [hydrated,setHydrated]=useState(false);
   useEffect(()=>setHydrated(true),[]);
   const [sessionDetails, setSessionDetails] = useState<CourseDetail[]>([]);
@@ -55,7 +57,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
     setQuery(q); setLastQuery(q); setBusy(true); setError(""); setDetail(null);
     setTeeKey(""); setResults([]); setSearched(false); setSource(undefined);
     try {
-      const result = await lookup({ type: "search", query: q, forceProvider });
+      const result = await lookup({ type: "search", query: q, forceProvider },supportTarget);
       if (result.type !== "search") throw new Error("Unexpected search result.");
       setResults(result.courses); setSource(result.source); setSearched(true);
     } catch (e) { setError(e instanceof Error ? e.message : "Search failed."); }
@@ -66,7 +68,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
     setBusy(true); setError(""); setDetail(null); setTeeKey("");
     try {
       const cached = [...(drafts?.courses ?? []), ...sessionDetails,...savedCourses.map(r=>r.course)].find(c => c.providerCourseId === id && c.provider === (fixtureMode ? "fixture" : "golfcourseapi"));
-      const result: LookupResult = cached ? {type:"detail",course:cached} : await lookup({ type: "detail", id });
+      const result: LookupResult = cached ? {type:"detail",course:cached} : await lookup({ type: "detail", id },supportTarget);
       if (result.type !== "detail") throw new Error("Unexpected course result.");
       setDetail(result.course);
       if (!cached) setSessionDetails(current => [...current.filter(c => draftCourseKey(c) !== draftCourseKey(result.course)), result.course].slice(-12));
@@ -86,7 +88,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
   return (
     <div className="space-y-5">
       <div className={appPanelClassName + " space-y-4 p-4 sm:p-6"}>
-        {savedCourses.length?<section className="space-y-2"><h2 className="font-semibold">My Team's Courses — saved library</h2><p className="text-xs text-slate-500">Open saved courses without a provider lookup.</p>{savedCourses.map(row=><button key={draftCourseKey(row.course)} type="button" className={secondaryButtonClassName} disabled={!hydrated||busy} onClick={()=>void openCourse(row.course.providerCourseId)}>{row.course.courseName} · {locationText(row.course)}</button>)}</section>:null}
+        {savedCourses.length?<section className="space-y-2"><h2 className="font-semibold">{supportTarget?supportTarget.name+" — saved courses":"My Team's Courses — saved library"}</h2><p className="text-xs text-slate-500">Open saved courses without a provider lookup.</p>{savedCourses.map(row=><button key={draftCourseKey(row.course)} type="button" className={secondaryButtonClassName} disabled={!hydrated||busy} onClick={()=>void openCourse(row.course.providerCourseId)}>{row.course.courseName} · {locationText(row.course)}</button>)}</section>:null}
         <form className="space-y-2" onSubmit={e => { e.preventDefault(); void search(query); }}>
           <label htmlFor="course-query" className="block text-sm font-semibold">Search course or club name</label>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -119,7 +121,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
         <h2 className="text-xl font-semibold">{detail.courseName}</h2>
         <p className="text-sm text-slate-600">{locationText(detail)}</p>
         <p className="text-xs text-slate-500">Source: {detail.provider === "fixture" ? "Fictional test data" : "GolfCourseAPI"} · {detail.providerCourseId} · verify against the course scorecard.</p>
-        {favoriteTeamId&&detail.versionId&&detail.tees.some(t=>allowedSelections(t).length)?<SaveTeamCourse key={draftCourseKey(detail)} course={detail} teamId={favoriteTeamId} saved={savedCourses.some(r=>draftCourseKey(r.course)===draftCourseKey(detail))}/>:null}
+        {favoriteTeamId&&detail.versionId&&detail.tees.some(t=>allowedSelections(t).length)?<SaveTeamCourse key={draftCourseKey(detail)} course={detail} teamId={favoriteTeamId} supportTarget={supportTarget} saved={savedCourses.some(r=>draftCourseKey(r.course)===draftCourseKey(detail))}/>:null}
         {!onUseScorecard && drafts && detail.tees.some(t => allowedSelections(t).length) ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
           <p className="text-sm text-green-900">Stage all {detail.tees.length} rated tee configurations together in the temporary working library. Invalid layouts remain unavailable for event selection.</p>
           <div className="flex flex-wrap gap-2">
@@ -166,7 +168,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
               </table>
             </div>
             {onUseScorecard ? <button type="button" className={primaryButtonClassName} onClick={()=>onUseScorecard(structuredClone(scorecard))}>{productionMode?"Use this scorecard":"Use this scorecard (preview)"}</button> : null}
-            <p className="text-xs text-slate-500">Missing provider values are shown as —, not estimated. Preview only; no team course or score has been saved.</p>
+            <p className="text-xs text-slate-500">Missing provider values are shown as —, not estimated. Changing the displayed tee does not edit any saved course or historical scorecard.</p>
           </> : null}
         </>}
       </div> : null}

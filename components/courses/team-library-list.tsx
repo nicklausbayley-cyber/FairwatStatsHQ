@@ -2,11 +2,12 @@
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useState,useEffect} from "react";
+import type {SupportCourseTarget} from "../../lib/support/course-library-client";
 import type {TeamLibraryCourse,ManualCourseChoice} from "../../lib/course-library/favorites";
 import {draftCourseKey} from "../../lib/course-library/drafts";
 import {appPanelClassName,secondaryButtonClassName,inputClassName} from "../ui/primitives";
 
-function SavedCourseRow({row,manualCourses,teamId}:{row:TeamLibraryCourse;manualCourses:ManualCourseChoice[];teamId:string}){
+function SavedCourseRow({row,manualCourses,teamId,supportTarget}:{row:TeamLibraryCourse;manualCourses:ManualCourseChoice[];teamId:string;supportTarget?:SupportCourseTarget}){
   const router=useRouter();
   const [linked,setLinked]=useState(row.linkedCourseId??"");
   const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false);
@@ -16,7 +17,7 @@ function SavedCourseRow({row,manualCourses,teamId}:{row:TeamLibraryCourse;manual
     if(action==="remove"&&!window.confirm("Remove this saved library shortcut? Existing courses, events and scores will not be changed."))return;
     setBusy(true);setMessage("");setFailed(false);
     try{
-      const response=await fetch("/api/team-library",{method:"POST",mode:"same-origin",credentials:"same-origin",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({teamId,provider:row.course.provider,providerCourseId:row.course.providerCourseId,action,linkedCourseId:action==="link"?linked||null:null})});
+      const response=await fetch(supportTarget?"/api/support/course-library":"/api/team-library",{method:"POST",mode:"same-origin",credentials:"same-origin",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({teamId,provider:row.course.provider,providerCourseId:row.course.providerCourseId,action,linkedCourseId:action==="link"?linked||null:null})});
       const result=await response.json();
       if(!response.ok||!result.success)throw Error(result.message??"Could not update saved course.");
       setMessage(result.message);router.refresh();
@@ -38,10 +39,10 @@ function SavedCourseRow({row,manualCourses,teamId}:{row:TeamLibraryCourse;manual
     {message?<p role={failed?"alert":"status"} className={failed?"text-sm text-red-700":"text-sm text-green-800"}>{message}</p>:null}
   </div>;
 }
-export function TeamLibraryList({rows,manualCourses,teamId,error}:{rows:TeamLibraryCourse[];manualCourses:ManualCourseChoice[];teamId:string;error:string|null}){
+export function TeamLibraryList({rows,manualCourses,teamId,error,supportTarget}:{rows:TeamLibraryCourse[];manualCourses:ManualCourseChoice[];teamId:string;error:string|null;supportTarget?:SupportCourseTarget}){
   return <section className={appPanelClassName+" space-y-3 p-4 sm:p-6"}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">My Team's Courses — saved library</h2><Link href="/course-library" className={secondaryButtonClassName}>Browse library</Link></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{supportTarget?"Manage "+supportTarget.name+"'s saved courses":"My Team's Courses — saved library"}</h2>{supportTarget?null:<Link href="/course-library" className={secondaryButtonClassName}>Browse library</Link>}</div>
     <p className="text-sm text-slate-600">Saved shortcuts to shared course and tee references. Your existing manual courses remain in the course manager below.</p>
-    {error?<p role="alert" className="text-sm text-amber-800">{error}</p>:rows.length?rows.map(row=><SavedCourseRow key={draftCourseKey(row.course)} row={row} manualCourses={manualCourses} teamId={teamId}/>):<p className="text-sm text-slate-500">No saved library courses yet.</p>}
+    {error?<p role="alert" className="text-sm text-amber-800">{error}</p>:rows.length?rows.map(row=><SavedCourseRow key={draftCourseKey(row.course)} row={row} manualCourses={manualCourses} teamId={teamId} supportTarget={supportTarget}/>):<p className="text-sm text-slate-500">No saved library courses yet.</p>}
   </section>;
 }

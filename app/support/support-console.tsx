@@ -111,7 +111,7 @@ export function SupportConsole({ previewReadOnly = false }: { previewReadOnly?: 
               <p className="mt-1 text-sm text-slate-600">
                 {previewReadOnly
                   ? "View current courses and validate new hole setups in Preview without changing live data."
-                  : "Add and edit courses, including hole-by-hole par, handicap, and yardage."}
+                  : "Find and save courses from the Universal Course Library or manage manually configured holes, pars, handicaps and yardages."}
               </p>
               <div className="mt-4 space-y-2">
                 {teamCourses.map(course => (
