@@ -1,3 +1,4 @@
+import type {TeamLibraryCourse} from "../../lib/course-library/favorites";
 import type { EventsData } from "../../lib/events/events";
 import { AddEventForm } from "./add-event-form";
 import { EventsTable } from "./events-table";
@@ -7,12 +8,20 @@ type EventsListProps = {
   eventsData: EventsData;
   showAddEventForm?: boolean;
   previewReadOnly?: boolean;
+  libraryLocalWrites?: boolean;
+  libraryProductionWrites?:boolean;
+  teamId?: string;
+  savedLibraryCourses?:TeamLibraryCourse[];
 };
 
 export function EventsList({
   eventsData,
   showAddEventForm = false,
-  previewReadOnly = false
+  previewReadOnly = false,
+  libraryLocalWrites=false,
+  libraryProductionWrites=false,
+  teamId,
+  savedLibraryCourses=[]
 }: EventsListProps) {
   return (
     <section className="space-y-6">
@@ -40,12 +49,12 @@ export function EventsList({
 
       {previewReadOnly ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Preview mode: you can configure and validate event drafts, but no events or scores will be saved here.
+          {libraryLocalWrites?"Local test mode: opted-in fictional library events can be saved to the disposable database. Other event drafts remain read-only.":"Preview mode: you can configure and validate event drafts, but no events or scores will be saved here."}
         </p>
       ) : null}
 
       {eventsData.status === "ready" && showAddEventForm ? (
-        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} />
+        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} libraryProductionWrites={libraryProductionWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
 
       {eventsData.status === "error" ? (
@@ -67,7 +76,7 @@ export function EventsList({
       ) : null}
 
       {eventsData.status === "ready" && eventsData.events.length > 0 ? (
-        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} />
+        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} libraryProductionWrites={libraryProductionWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
     </section>
   );

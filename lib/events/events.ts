@@ -1,3 +1,5 @@
+import {librarySchemaReady} from "../course-library/persistence";
+import type {CourseScorecard} from "../course-library/model";
 import { getActiveSeasonForTeam } from "../seasons/active-season";
 import { getConfiguredHoleCount, type EventHoleSelection } from "./hole-selection";
 import type { CurrentTeamContext } from "../auth/get-current-team";
@@ -11,6 +13,7 @@ export type EventListRow = {
   course_id: string | null;
   hole_selection: EventHoleSelection | null;
   location: string | null;
+  libraryScorecard?:CourseScorecard|null;
 };
 
 export type EventCourseOption = {
@@ -84,11 +87,19 @@ export async function getTeamEvents(
       };
     }
 
+    const listed:EventListRow[]=events??[];
+    if(librarySchemaReady()){
+      for(let offset=0;offset<listed.length;offset+=100){
+        const {data,error}=await supabase.from("events").select("id,library_scorecard").eq("team_id",team.id).in("id",listed.slice(offset,offset+100).map(e=>e.id));
+        if(error)return {status:"error",message:"Saved library scorecards are unavailable in the local test schema."};
+        for(const row of data??[]){const item=listed.find(e=>e.id===row.id);if(item)item.libraryScorecard=row.library_scorecard as unknown as CourseScorecard|null;}
+      }
+    }
     return {
       status: "ready",
       teamName: team.name,
       activeSeasonName: activeSeason?.name ?? null,
-      events: events ?? [],
+      events: listed,
       courses
     };
   } catch (error) {

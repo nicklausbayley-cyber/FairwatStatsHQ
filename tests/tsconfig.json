@@ -17,7 +17,13 @@
     "staff-team-access-sql.test.ts",
     "same-origin.test.ts",
     "coach-insights-progressive.test.ts",
-    "shot-tendencies.test.ts"
+    "shot-tendencies.test.ts",
+    "course-library.test.ts",
+    "course-drafts.test.ts",
+    "course-storage.test.ts",
+    "offseason.test.ts",
+    "course-library-config.test.ts",
+    "course-favorites.test.ts"
   ],
   "exclude": [
     "../node_modules",

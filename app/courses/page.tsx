@@ -1,3 +1,8 @@
+import {getTeamFavorites,teamFavoritesEnabled} from "../../lib/course-library/favorites-server";
+import {TeamLibraryList} from "../../components/courses/team-library-list";
+import { CourseDraftList } from "../../components/courses/course-draft-list";
+import Link from "next/link";
+import { courseLibraryEnabled, courseLibraryProductionEnabled } from "../../lib/course-library/server";
 import {
   CourseManager,
   type CourseHole,
@@ -128,7 +133,15 @@ export default async function CoursesPage() {
     );
   }
 
-  return <CourseManager courses={coursesData.courses} />;
+  const favorites=await getTeamFavorites(currentTeam);
+  return (
+    <section className="space-y-4">
+      {courseLibraryEnabled(currentTeam.team.id) ? <Link href="/course-library" className="inline-flex rounded-md border border-green-700 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-50">{courseLibraryProductionEnabled(currentTeam.team.id)?"Explore Universal Course Library":"Explore Universal Course Library (preview)"}</Link> : null}
+      {courseLibraryEnabled(currentTeam.team.id) && !courseLibraryProductionEnabled(currentTeam.team.id) ? <CourseDraftList /> : null}
+      {teamFavoritesEnabled(currentTeam.team.id)?<TeamLibraryList rows={favorites.rows} error={favorites.error} manualCourses={coursesData.courses.map(c=>({id:c.id,name:c.name}))} teamId={currentTeam.team.id}/>:null}
+      <CourseManager courses={coursesData.courses} libraryEnabled={teamFavoritesEnabled(currentTeam.team.id)} />
+    </section>
+  );
 }
 
 function CoursesHeader() {

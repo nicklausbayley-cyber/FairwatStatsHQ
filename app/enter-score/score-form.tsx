@@ -1,6 +1,12 @@
 "use client";
 
 import { applyShotSelection, type MissDirection } from "../../lib/rounds/shot-selection";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { normalizeDevelopmentRound, type RoundClassification, type DevelopmentCourse } from "../../lib/offseason/model";
+import { useOffseasonDrafts } from "../../components/offseason/draft-context";
+import {libraryReference,type SavedLibraryEvent} from "../../lib/course-library/records";
+import type { CourseScorecard } from "../../lib/course-library/model";
 import { ShotResultSelector } from "../../components/rounds/shot-result-selector";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -70,7 +76,7 @@ type CourseHolesResult = {
   message?: string;
 };
 
-type ScoreFormProps = {
+export type ScoreFormProps = {
   teamId: string;
   activeSeasonName: string | null;
   players: PlayerOption[];
@@ -78,10 +84,20 @@ type ScoreFormProps = {
   courses: CourseOption[];
   isPlayerEntryLocked?: boolean;
   previewReadOnly?: boolean;
+  libraryScorecard?: CourseScorecard;
+  libraryEvent?:SavedLibraryEvent;
+  libraryEvents?:SavedLibraryEvent[];
+  libraryLocalWrites?:boolean;
+  libraryProductionWrites?:boolean;
+  offseasonProduction?:boolean;
+  savedLibraryCourses?:import("../../lib/course-library/favorites").TeamLibraryCourse[];
+  offseasonPreview?: boolean;
+  offseasonPersist?: boolean;
 };
 
 type SubmitRoundInput = {
   teamId: string;
+  classification?: RoundClassification;
   playerId: string;
   eventId: string | null;
   courseId?: string | null;
@@ -265,19 +281,34 @@ export function ScoreForm({
   events,
   courses,
   isPlayerEntryLocked = false,
-  previewReadOnly = false
+  previewReadOnly = false,
+  libraryScorecard,
+  libraryEvent,
+  libraryLocalWrites=false,
+  libraryProductionWrites=false,
+  offseasonProduction=false,
+  offseasonPreview=false,
+  offseasonPersist=false
 }: ScoreFormProps) {
-  const defaultCourseId = courses[0]?.id ?? "";
+  const savedEvent = libraryLocalWrites ? libraryEvent : undefined;
+  const previewCard = previewReadOnly||libraryProductionWrites ? savedEvent?.card??libraryScorecard : undefined;
+  const canClassify=(previewReadOnly||offseasonProduction)&&offseasonPreview;
+  const drafts=useOffseasonDrafts();
+  const router=useRouter();
+  const [classification,setClassification]=useState<RoundClassification>(canClassify&&previewCard&&!savedEvent?"off_season":"in_season");
+  const [saveLibraryLocal,setSaveLibraryLocal]=useState(Boolean(savedEvent));
+  const isOffseason=canClassify&&classification==="off_season";
+  const defaultCourseId = previewCard ? "" : courses[0]?.id ?? "";
   const lockedPlayer = isPlayerEntryLocked ? players[0] ?? null : null;
   const defaultPlayerId = lockedPlayer?.id ?? "";
   const [form, setForm] = useState<FormState>(() =>
-    createInitialState(defaultCourseId, defaultPlayerId)
+    previewCard ? { ...createInitialState("", defaultPlayerId), eventId:savedEvent?.id??"",playedOn:savedEvent?.eventDate??getTodayDate(), holes: previewCard.holes.length === 9 ? "9" : "18", par: String(previewCard.par) } : createInitialState(defaultCourseId, defaultPlayerId)
   );
   const [entryMode, setEntryMode] = useState<EntryMode>(
-    courses.length > 0 ? "hole-by-hole" : "summary"
+    previewCard || courses.length > 0 ? "hole-by-hole" : "summary"
   );
-  const [courseHoles, setCourseHoles] = useState<CourseHole[]>([]);
-  const [holeEntries, setHoleEntries] = useState<HoleEntry[]>([]);
+  const [courseHoles, setCourseHoles] = useState<CourseHole[]>(() => previewCard?.holes.map(h => ({...h})) ?? []);
+  const [holeEntries, setHoleEntries] = useState<HoleEntry[]>(() => createHoleEntries(previewCard?.holes ?? []));
   const [isLoadingHoles, setIsLoadingHoles] = useState(false);
   const [message, setMessage] = useState<FormMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -289,6 +320,7 @@ export function ScoreForm({
   const eventLocksCourse = Boolean(selectedEvent?.courseId && selectedEvent?.holeSelection);
 
   useEffect(() => {
+    if (previewCard) return;
     if ((!selectedEventSelection && entryMode !== "hole-by-hole") || !form.courseId) {
       return;
     }
@@ -370,9 +402,10 @@ export function ScoreForm({
     return () => {
       isCurrent = false;
     };
-  }, [entryMode, form.courseId, form.eventId, selectedEventSelection]);
+  }, [entryMode, form.courseId, form.eventId, selectedEventSelection, previewCard]);
 
   function selectEvent(eventId: string) {
+    if(isOffseason&&eventId)return;
     const event = events.find(item => item.id === eventId);
     const selection = event?.courseId ? event.holeSelection : null;
     const holes = selection === "full_18" ? "18" : selection ? "9" : null;
@@ -464,7 +497,7 @@ export function ScoreForm({
       return "Please enter the played date.";
     }
 
-    if (!form.courseId) {
+    if (!form.courseId && !previewCard) {
       return "Please choose a course for hole-by-hole entry.";
     }
 
@@ -472,6 +505,12 @@ export function ScoreForm({
       return "The selected course needs a saved 9- or 18-hole setup before hole-by-hole entry.";
     }
 
+    if (previewCard) {
+      const expected = previewCard.holes;
+      if (form.eventId !== (savedEvent?.id??"") || form.courseId || holeEntries.length !== expected.length || expected.some((h,i)=>holeEntries[i]?.holeNumber!==h.holeNumber || holeEntries[i]?.par!==h.par)) {
+        return "The selected library scorecard changed. Choose it again before validating.";
+      }
+    }
     if (selectedEventSelection) {
       const expected = expectedEventHoleNumbers(selectedEventSelection);
       const actual = holeEntries.map(hole => hole.holeNumber);
@@ -502,7 +541,7 @@ export function ScoreForm({
       teamId,
       playerId: form.playerId,
       eventId: form.eventId || null,
-      courseId: form.courseId,
+      courseId: form.courseId || null,
       playedOn: form.playedOn,
       holes: holeTotals.holes as 9 | 18,
       score: holeTotals.score,
@@ -564,15 +603,49 @@ export function ScoreForm({
       setMessage({ type: "error", text: input });
       return;
     }
+    if(isOffseason){
+      try {
+        const selected=courses.find(c=>c.id===form.courseId);
+        const course:DevelopmentCourse={name:previewCard?.courseName??selected?.name??null,teamCourseId:previewCard?null:selected?.id??null,scorecard:previewCard??null,holes:previewCard?.holes??courseHoles};
+        const raw={...input,classification:"off_season" as const};
+        const normalized=normalizeDevelopmentRound(raw,course);
+        if(offseasonPersist){
+          setIsSubmitting(true);
+          try{
+            const response=await fetch("/api/offseason",{method:"POST",mode:"same-origin",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({round:raw,library:previewCard?{providerCourseId:previewCard.providerCourseId,versionId:previewCard.versionId,teeKey:previewCard.teeKey,selection:previewCard.selection}:null})});
+            const result=await response.json() as SubmitRoundResult;
+            setMessage({type:response.ok&&result.success?"success":"error",text:result.message});
+            if(response.ok&&result.success){router.refresh();setHoleEntries(createHoleEntries(previewCard?.holes??courseHoles));setForm(c=>({...c,score:"",putts:"",notes:""}));}
+          }finally{setIsSubmitting(false);}
+        }else{
+          const player=players.find(p=>p.id===normalized.playerId);
+          if(!player||!drafts)throw Error("Off-season draft is unavailable in this session.");
+          drafts.add(normalized,player.firstName+" "+player.lastName);
+          setMessage({type:"success",text:"Off-season round validated and added to this session's development drafts. No database round was saved."});
+        }
+      }catch(error){setMessage({type:"error",text:error instanceof Error?error.message:"Unable to validate the off-season round."});}
+      return;
+    }
+    if(previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites)){
+      setIsSubmitting(true);
+      try{
+        const response=await fetch("/api/library-records",{method:"POST",mode:"same-origin",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"round",teamId,round:{...input,classification:"in_season"},library:libraryReference(previewCard)})});
+        const result=await response.json() as SubmitRoundResult;
+        setMessage({type:response.ok&&result.success?"success":"error",text:result.message});
+        if(response.ok&&result.success){setHoleEntries(createHoleEntries(previewCard.holes));setForm(c=>({...c,notes:""}));router.refresh();}
+      }catch{setMessage({type:"error",text:"Could not save library round."});}
+      finally{setIsSubmitting(false);}
+      return;
+    }
     if (previewReadOnly) {
-      setMessage({ type: "success", text: "Scorecard draft validated. No round was saved in Preview." });
+      setMessage({ type: "success", text: previewCard ? `Library scorecard validated: ${previewCard.courseName}, ${previewCard.teeName}, ${input.holes} holes, ${input.score} strokes. No round was saved in Preview.` : "Scorecard draft validated. No round was saved in Preview." });
       return;
     }
 
     setIsSubmitting(true);
 
     try {
-      const result = await submitRound(input);
+      const result = await submitRound({...input,classification:"in_season"});
 
       setMessage({
         type: result.success ? "success" : "error",
@@ -610,13 +683,28 @@ export function ScoreForm({
     >
       {previewReadOnly ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Preview mode: scorecards may be tested, but no scores will be saved.
+          {libraryLocalWrites?"Local test mode: opted-in fictional library rounds can be saved in the disposable database.":offseasonPersist ? "Preview mode: official scores are not saved. Off-season saves use only the disposable local test database." : "Preview mode: scorecards may be tested, but no scores will be saved."}
         </p>
       ) : null}
       {message ? (
         <Message type={message.type}>{message.text}</Message>
       ) : null}
 
+      {canClassify?<div className="space-y-2 rounded-lg border border-green-200 bg-green-50/40 p-4">
+        <label className="block space-y-2"><span className="text-sm font-semibold">Round classification</span>
+          <select aria-label="Round classification" className={inputClassName} value={classification} disabled={Boolean(savedEvent)} onChange={e=>{
+            const next=e.target.value as RoundClassification;
+            if(next==="off_season"&&form.eventId)selectEvent("");
+            setClassification(next);setMessage(null);
+          }}>
+            <option value="in_season">In-Season Round</option><option value="off_season">Off-Season Round</option>
+          </select>
+        </label>
+        {savedEvent?<p className="text-sm font-semibold">Saved event scoring is always in-season.</p>:null}
+        <p className="text-sm text-slate-600">{isOffseason?"Individual development only. No event, season or lineup eligibility.":"Normal team season entry. Choose a team event if applicable."}</p>
+        <Link href="/off-season" className="text-sm font-semibold text-green-800 underline">View off-season development</Link>
+      </div>:null}
+      {previewCard&&libraryLocalWrites&&!libraryProductionWrites&&!isOffseason?<label className="flex items-center gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm"><input type="checkbox" checked={saveLibraryLocal} onChange={e=>setSaveLibraryLocal(e.target.checked)}/>Save library round to disposable local test database</label>:null}
       <div className="grid gap-4 md:grid-cols-2">
         <SelectField
           label="Player"
@@ -638,10 +726,17 @@ export function ScoreForm({
           ))}
         </SelectField>
 
-        <SelectField
+        {previewCard ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
+          <p className="text-sm font-semibold text-green-900">{savedEvent?"Saved library event · "+savedEvent.name:libraryProductionWrites?"Independent round · library":"Independent round · library preview"}</p>
+          <p className="text-sm">{previewCard.courseName} — {previewCard.teeName} ({previewCard.category === "male" ? "men’s" : "women’s"} rating)</p>
+          <p className="text-sm"> {eventHoleSelectionLabel(previewCard.selection)} · Par {previewCard.par} · {previewCard.yardage ?? "—"} yds</p>
+          <p className="text-xs text-slate-600">Rating {previewCard.rating.courseRating ?? "—"} / Slope {previewCard.rating.slopeRating ?? "—"}. {savedEvent?"Locked to the saved event scorecard.":"Not linked to a team event."}</p>
+        </div> : <><SelectField
           label="Event optional"
           value={form.eventId}
           onChange={selectEvent}
+          disabled={isOffseason}
+          helpText={isOffseason?"Off-season rounds are never linked to events.":undefined}
         >
           <option value="">No event</option>
           {events.map((event) => (
@@ -670,13 +765,14 @@ export function ScoreForm({
               {course.name}{course.location ? ` - ${course.location}` : ""}
             </option>
           ))}
-        </SelectField>
+        </SelectField></>}
 
         <label className="space-y-2">
           <span className="text-sm font-semibold text-slate-700">Played date</span>
           <input
             type="date"
             value={form.playedOn}
+            readOnly={Boolean(savedEvent)}
             onChange={(event) => updateField("playedOn", event.target.value)}
             required
             className={inputClassName}
@@ -690,7 +786,7 @@ export function ScoreForm({
           <button
             type="button"
             onClick={() => setEntryMode("hole-by-hole")}
-            disabled={courses.length === 0}
+            disabled={!previewCard && courses.length === 0}
             className={cn(
               secondaryButtonClassName,
               entryMode === "hole-by-hole" &&
@@ -702,6 +798,7 @@ export function ScoreForm({
           <button
             type="button"
             onClick={() => setEntryMode("summary")}
+            disabled={Boolean(previewCard)}
             className={cn(
               secondaryButtonClassName,
               entryMode === "summary" &&
@@ -711,7 +808,7 @@ export function ScoreForm({
             Manual Summary
           </button>
         </div>
-        {courses.length === 0 ? (
+        {!previewCard && courses.length === 0 ? (
           <p className="mt-3 text-sm text-slate-600">
             Add a course on the Courses page to use hole-by-hole entry.
           </p>
@@ -723,8 +820,8 @@ export function ScoreForm({
           holeEntries={holeEntries}
           holeTotals={holeTotals}
           isLoading={isLoadingHoles}
-          courseSelected={Boolean(form.courseId)}
-          nineLabel={selectedEventSelection === "back_9" ? "Back Nine" : selectedEventSelection === "front_9" ? "Front Nine" : "Nine-Hole Scorecard"}
+          courseSelected={Boolean(previewCard || form.courseId)}
+          nineLabel={(previewCard?.selection ?? selectedEventSelection) === "back_9" ? "Back Nine" : (previewCard?.selection ?? selectedEventSelection) === "front_9" ? "Front Nine" : "Nine-Hole Scorecard"}
           onUpdateHole={updateHoleEntry}
         />
       ) : (
@@ -750,7 +847,7 @@ export function ScoreForm({
 
       <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-500">
-          {activeSeasonName
+          {isOffseason ? "Off-season development only. Official team statistics and lineup eligibility are unchanged." : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Uses the event season or active season.":"Local test save only. Uses the event season or active season." : previewCard ? "Independent round preview only. No season, event, or statistics will be changed." : activeSeasonName
             ? `This round will be attached to ${activeSeasonName}.`
             : "No active season is set, so this round will not be season-specific yet."}
         </p>
@@ -759,7 +856,7 @@ export function ScoreForm({
           disabled={isSubmitting || players.length === 0}
           className={primaryButtonClassName}
         >
-          {isSubmitting ? "Submitting..." : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
+          {isSubmitting ? "Submitting..." : isOffseason ? offseasonPersist ? offseasonProduction?"Save Off-Season Round":"Save Off-Season Round (Local Test)" : "Validate Off-Season Round (No Save)" : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Submit Library Round":"Save Library Round (Local Test)" : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
         </button>
       </div>
     </form>

@@ -11,6 +11,12 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      offseason_rounds: {
+        Row: { id:string;team_id:string;player_id:string;submitted_by:string|null;played_on:string;holes:number;score:number;par:number|null;classification:string;counts_toward_lineup:boolean;payload:Json;created_at:string };
+        Insert: {id?:string;team_id:string;player_id:string;submitted_by?:string|null;played_on:string;holes:number;score:number;par?:number|null;payload:Json;created_at?:string};
+        Update: never;
+        Relationships: [];
+      };
       teams: {
         Row: {
           id: string;
@@ -160,6 +166,8 @@ export type Database = {
       };
       events: {
         Row: {
+          library_version_id: string | null;
+          library_scorecard: Json | null;
           id: string;
           team_id: string;
           season_id: string | null;
@@ -178,6 +186,8 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id: string;
           season_id?: string | null;
@@ -196,6 +206,8 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id?: string;
           season_id?: string | null;
@@ -271,6 +283,8 @@ export type Database = {
       };
       rounds: {
         Row: {
+          library_version_id: string | null;
+          library_scorecard: Json | null;
           id: string;
           team_id: string;
           season_id: string | null;
@@ -293,6 +307,8 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id: string;
           season_id?: string | null;
@@ -315,6 +331,8 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id?: string;
           season_id?: string | null;
@@ -470,6 +488,19 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      library_manage_event:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_patch:Json;p_card:Json};Returns:boolean};
+      library_manage_round:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_payload:Json};Returns:boolean};
+      library_manage_offseason:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_payload:Json};Returns:boolean};
+      team_library_list: {Args:{p_actor:string;p_team:string;p_provider:string};Returns:Json};
+      team_library_change: {Args:{p_actor:string;p_team:string;p_provider:string;p_course_id:string;p_action:string;p_manual_id:string|null};Returns:boolean};
+      course_library_version: {Args:{p_version:string};Returns:Json};
+      library_create_event: {Args:{p_actor:string;p_team:string;p_name:string;p_type:Database['public']['Enums']['event_type'];p_date:string;p_card:Json};Returns:string};
+      library_save_round: {Args:{p_actor:string;p_team:string;p_player:string;p_event:string|null;p_card:Json;p_payload:Json};Returns:string};
+      offseason_save: { Args:{p_actor:string;p_team:string;p_player:string;p_payload:Json}; Returns:string };
+      course_library_search: { Args: {p_provider:string;p_query:string}; Returns:Json };
+      course_library_detail: { Args: {p_provider:string;p_course_id:string}; Returns:Json };
+      course_library_save: { Args: {p_provider:string;p_course_id:string;p_hash:string;p_search:string;p_payload:Json}; Returns:string };
+      course_library_reserve: { Args: {p_cap:number}; Returns:boolean };
       revoke_staff_team_access: {
         Args: {
           target_user_id: string;
