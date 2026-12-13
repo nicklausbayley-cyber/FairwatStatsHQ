@@ -81,7 +81,7 @@ begin
  then raise exception 'Invalid round classification' using errcode='22023'; end if;
  v_version:=public.library_assert_card(p_card);
  if p_event is not null then
-   select * into v_event from public.events where id=p_event and team_id=p_team;
+   select * into v_event from public.events where id=p_event and team_id=p_team for share;
    if not found or v_event.library_version_id is distinct from v_version or v_event.library_scorecard is distinct from p_card
      or v_event.event_date is distinct from (p_payload->>'playedOn')::date
    then raise exception 'Round does not match saved event scorecard' using errcode='22023'; end if;

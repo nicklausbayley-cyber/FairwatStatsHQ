@@ -488,6 +488,9 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      library_manage_event:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_patch:Json;p_card:Json};Returns:boolean};
+      library_manage_round:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_payload:Json};Returns:boolean};
+      library_manage_offseason:{Args:{p_actor:string;p_team:string;p_id:string;p_action:string;p_payload:Json};Returns:boolean};
       team_library_list: {Args:{p_actor:string;p_team:string;p_provider:string};Returns:Json};
       team_library_change: {Args:{p_actor:string;p_team:string;p_provider:string;p_course_id:string;p_action:string;p_manual_id:string|null};Returns:boolean};
       course_library_version: {Args:{p_version:string};Returns:Json};

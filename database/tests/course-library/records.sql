@@ -39,11 +39,11 @@ insert into public.rounds(id,team_id,season_id,event_id,player_id,played_on,hole
 insert into public.round_holes(team_id,round_id,player_id,event_id,course_id,hole_number,par,handicap,score)
  select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,'99999999-9999-4999-8999-999999999999'::uuid,'44444444-4444-4444-8444-444444444444'::uuid,'88888888-8888-4888-8888-888888888888'::uuid,course_id,hole_number,par,handicap,4
  from public.course_holes where course_id='aaaaaaaa-1111-4111-8111-111111111111';
-do $ begin
+do $$ begin
  if has_table_privilege('authenticated','public.team_course_library','SELECT,INSERT,UPDATE,DELETE') or
  has_function_privilege('authenticated','public.team_library_change(uuid,uuid,text,text,text,uuid)','EXECUTE') or
  has_function_privilege('anon','public.team_library_list(uuid,uuid,text)','EXECUTE') then raise exception 'Unexpected direct favorite access'; end if;
-end $;
+end $$;
 set local role service_role;
 do $$
 declare
@@ -97,8 +97,8 @@ begin
  -- Independent round uses the currently active season, not the historic event.
  perform public.library_save_round(actor_a,team_a,player_a,null,card,payload);
  if not exists(select 1 from public.rounds where season_id=new_season and event_id is null and library_scorecard=card) then raise exception 'Independent round season incorrect'; end if;
-end $;
-do $
+end $$;
+do $$
 declare
  team_a uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; team_b uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  coach_a uuid:='11111111-1111-4111-8111-111111111111'; actor_a uuid:='22222222-2222-4222-8222-222222222222'; coach_b uuid:='33333333-3333-4333-8333-333333333333';
@@ -147,7 +147,7 @@ begin
  (select jsonb_agg(to_jsonb(r) order by id) from public.rounds r),
  (select jsonb_agg(to_jsonb(h) order by id) from public.round_holes h)) into final_snapshot;
  if snapshot is distinct from final_snapshot then raise exception 'Existing course, event or score records changed'; end if;
-end $;
+end $$;
 \echo PASS: saved references and links preserve all original course, hole, event, round and round-hole records
 reset role;
 set local role authenticated;
