@@ -288,7 +288,7 @@ export default async function EnterScorePage() {
           teamId={scoreEntry.teamId}
           activeSeasonName={scoreEntry.activeSeasonName}
           players={scoreEntry.players}
-          events={scoreEntry.events.filter(e=>!libraryEvents.some(saved=>saved.id===e.id))}
+          events={scoreEntry.events.filter(e=>localWrites||!libraryEvents.some(saved=>saved.id===e.id))}
           libraryEvents={libraryEvents}
           savedLibraryCourses={favorites.rows}
           libraryLocalWrites={localWrites}
