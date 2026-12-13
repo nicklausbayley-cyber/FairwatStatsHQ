@@ -633,7 +633,7 @@ export function ScoreForm({
         const result=await response.json() as SubmitRoundResult;
         setMessage({type:response.ok&&result.success?"success":"error",text:result.message});
         if(response.ok&&result.success){setHoleEntries(createHoleEntries(previewCard.holes));setForm(c=>({...c,notes:""}));router.refresh();}
-      }catch{setMessage({type:"error",text:"Could not save library round."});}
+      }catch{setMessage({type:"error",text:libraryProductionWrites?"Could not submit round.":"Could not save library round."});}
       finally{setIsSubmitting(false);}
       return;
     }
@@ -727,7 +727,7 @@ export function ScoreForm({
         </SelectField>
 
         {previewCard ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
-          <p className="text-sm font-semibold text-green-900">{savedEvent?"Saved library event · "+savedEvent.name:libraryProductionWrites?"Independent round · library":"Independent round · library preview"}</p>
+          <p className="text-sm font-semibold text-green-900">{savedEvent?(libraryProductionWrites?"Event · ":"Saved library event · ")+savedEvent.name:libraryProductionWrites?"Independent round":"Independent round · library preview"}</p>
           <p className="text-sm">{previewCard.courseName} — {previewCard.teeName} ({previewCard.category === "male" ? "men’s" : "women’s"} rating)</p>
           <p className="text-sm"> {eventHoleSelectionLabel(previewCard.selection)} · Par {previewCard.par} · {previewCard.yardage ?? "—"} yds</p>
           <p className="text-xs text-slate-600">Rating {previewCard.rating.courseRating ?? "—"} / Slope {previewCard.rating.slopeRating ?? "—"}. {savedEvent?"Locked to the saved event scorecard.":"Not linked to a team event."}</p>
@@ -856,7 +856,7 @@ export function ScoreForm({
           disabled={isSubmitting || players.length === 0}
           className={primaryButtonClassName}
         >
-          {isSubmitting ? "Submitting..." : isOffseason ? offseasonPersist ? offseasonProduction?"Save Off-Season Round":"Save Off-Season Round (Local Test)" : "Validate Off-Season Round (No Save)" : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Submit Library Round":"Save Library Round (Local Test)" : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
+          {isSubmitting ? "Submitting..." : isOffseason ? offseasonPersist ? offseasonProduction?"Save Off-Season Round":"Save Off-Season Round (Local Test)" : "Validate Off-Season Round (No Save)" : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Submit Round":"Save Library Round (Local Test)" : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
         </button>
       </div>
     </form>
