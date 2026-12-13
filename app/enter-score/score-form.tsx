@@ -1,6 +1,7 @@
 "use client";
 
 import { applyShotSelection, type MissDirection } from "../../lib/rounds/shot-selection";
+import type { CourseScorecard } from "../../lib/course-library/model";
 import { ShotResultSelector } from "../../components/rounds/shot-result-selector";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -70,7 +71,7 @@ type CourseHolesResult = {
   message?: string;
 };
 
-type ScoreFormProps = {
+export type ScoreFormProps = {
   teamId: string;
   activeSeasonName: string | null;
   players: PlayerOption[];
@@ -78,6 +79,7 @@ type ScoreFormProps = {
   courses: CourseOption[];
   isPlayerEntryLocked?: boolean;
   previewReadOnly?: boolean;
+  libraryScorecard?: CourseScorecard;
 };
 
 type SubmitRoundInput = {
@@ -265,19 +267,21 @@ export function ScoreForm({
   events,
   courses,
   isPlayerEntryLocked = false,
-  previewReadOnly = false
+  previewReadOnly = false,
+  libraryScorecard
 }: ScoreFormProps) {
-  const defaultCourseId = courses[0]?.id ?? "";
+  const previewCard = previewReadOnly ? libraryScorecard : undefined;
+  const defaultCourseId = previewCard ? "" : courses[0]?.id ?? "";
   const lockedPlayer = isPlayerEntryLocked ? players[0] ?? null : null;
   const defaultPlayerId = lockedPlayer?.id ?? "";
   const [form, setForm] = useState<FormState>(() =>
-    createInitialState(defaultCourseId, defaultPlayerId)
+    previewCard ? { ...createInitialState("", defaultPlayerId), holes: previewCard.holes.length === 9 ? "9" : "18", par: String(previewCard.par) } : createInitialState(defaultCourseId, defaultPlayerId)
   );
   const [entryMode, setEntryMode] = useState<EntryMode>(
-    courses.length > 0 ? "hole-by-hole" : "summary"
+    previewCard || courses.length > 0 ? "hole-by-hole" : "summary"
   );
-  const [courseHoles, setCourseHoles] = useState<CourseHole[]>([]);
-  const [holeEntries, setHoleEntries] = useState<HoleEntry[]>([]);
+  const [courseHoles, setCourseHoles] = useState<CourseHole[]>(() => previewCard?.holes.map(h => ({...h})) ?? []);
+  const [holeEntries, setHoleEntries] = useState<HoleEntry[]>(() => createHoleEntries(previewCard?.holes ?? []));
   const [isLoadingHoles, setIsLoadingHoles] = useState(false);
   const [message, setMessage] = useState<FormMessage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -289,6 +293,7 @@ export function ScoreForm({
   const eventLocksCourse = Boolean(selectedEvent?.courseId && selectedEvent?.holeSelection);
 
   useEffect(() => {
+    if (previewCard) return;
     if ((!selectedEventSelection && entryMode !== "hole-by-hole") || !form.courseId) {
       return;
     }
@@ -370,7 +375,7 @@ export function ScoreForm({
     return () => {
       isCurrent = false;
     };
-  }, [entryMode, form.courseId, form.eventId, selectedEventSelection]);
+  }, [entryMode, form.courseId, form.eventId, selectedEventSelection, previewCard]);
 
   function selectEvent(eventId: string) {
     const event = events.find(item => item.id === eventId);
@@ -464,7 +469,7 @@ export function ScoreForm({
       return "Please enter the played date.";
     }
 
-    if (!form.courseId) {
+    if (!form.courseId && !previewCard) {
       return "Please choose a course for hole-by-hole entry.";
     }
 
@@ -472,6 +477,12 @@ export function ScoreForm({
       return "The selected course needs a saved 9- or 18-hole setup before hole-by-hole entry.";
     }
 
+    if (previewCard) {
+      const expected = previewCard.holes;
+      if (form.eventId || form.courseId || holeEntries.length !== expected.length || expected.some((h,i)=>holeEntries[i]?.holeNumber!==h.holeNumber || holeEntries[i]?.par!==h.par)) {
+        return "The selected library scorecard changed. Choose it again before validating.";
+      }
+    }
     if (selectedEventSelection) {
       const expected = expectedEventHoleNumbers(selectedEventSelection);
       const actual = holeEntries.map(hole => hole.holeNumber);
@@ -502,7 +513,7 @@ export function ScoreForm({
       teamId,
       playerId: form.playerId,
       eventId: form.eventId || null,
-      courseId: form.courseId,
+      courseId: form.courseId || null,
       playedOn: form.playedOn,
       holes: holeTotals.holes as 9 | 18,
       score: holeTotals.score,
@@ -565,7 +576,7 @@ export function ScoreForm({
       return;
     }
     if (previewReadOnly) {
-      setMessage({ type: "success", text: "Scorecard draft validated. No round was saved in Preview." });
+      setMessage({ type: "success", text: previewCard ? `Library scorecard validated: ${previewCard.courseName}, ${previewCard.teeName}, ${input.holes} holes, ${input.score} strokes. No round was saved in Preview.` : "Scorecard draft validated. No round was saved in Preview." });
       return;
     }
 
@@ -638,7 +649,12 @@ export function ScoreForm({
           ))}
         </SelectField>
 
-        <SelectField
+        {previewCard ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
+          <p className="text-sm font-semibold text-green-900">Independent round · library preview</p>
+          <p className="text-sm">{previewCard.courseName} — {previewCard.teeName} ({previewCard.category === "male" ? "men’s" : "women’s"} rating)</p>
+          <p className="text-sm"> {eventHoleSelectionLabel(previewCard.selection)} · Par {previewCard.par} · {previewCard.yardage ?? "—"} yds</p>
+          <p className="text-xs text-slate-600">Rating {previewCard.rating.courseRating ?? "—"} / Slope {previewCard.rating.slopeRating ?? "—"}. Not linked to a team event.</p>
+        </div> : <><SelectField
           label="Event optional"
           value={form.eventId}
           onChange={selectEvent}
@@ -670,7 +686,7 @@ export function ScoreForm({
               {course.name}{course.location ? ` - ${course.location}` : ""}
             </option>
           ))}
-        </SelectField>
+        </SelectField></>}
 
         <label className="space-y-2">
           <span className="text-sm font-semibold text-slate-700">Played date</span>
@@ -690,7 +706,7 @@ export function ScoreForm({
           <button
             type="button"
             onClick={() => setEntryMode("hole-by-hole")}
-            disabled={courses.length === 0}
+            disabled={!previewCard && courses.length === 0}
             className={cn(
               secondaryButtonClassName,
               entryMode === "hole-by-hole" &&
@@ -702,6 +718,7 @@ export function ScoreForm({
           <button
             type="button"
             onClick={() => setEntryMode("summary")}
+            disabled={Boolean(previewCard)}
             className={cn(
               secondaryButtonClassName,
               entryMode === "summary" &&
@@ -711,7 +728,7 @@ export function ScoreForm({
             Manual Summary
           </button>
         </div>
-        {courses.length === 0 ? (
+        {!previewCard && courses.length === 0 ? (
           <p className="mt-3 text-sm text-slate-600">
             Add a course on the Courses page to use hole-by-hole entry.
           </p>
@@ -723,8 +740,8 @@ export function ScoreForm({
           holeEntries={holeEntries}
           holeTotals={holeTotals}
           isLoading={isLoadingHoles}
-          courseSelected={Boolean(form.courseId)}
-          nineLabel={selectedEventSelection === "back_9" ? "Back Nine" : selectedEventSelection === "front_9" ? "Front Nine" : "Nine-Hole Scorecard"}
+          courseSelected={Boolean(previewCard || form.courseId)}
+          nineLabel={(previewCard?.selection ?? selectedEventSelection) === "back_9" ? "Back Nine" : (previewCard?.selection ?? selectedEventSelection) === "front_9" ? "Front Nine" : "Nine-Hole Scorecard"}
           onUpdateHole={updateHoleEntry}
         />
       ) : (
@@ -750,7 +767,7 @@ export function ScoreForm({
 
       <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-500">
-          {activeSeasonName
+          {previewCard ? "Independent round preview only. No season, event, or statistics will be changed." : activeSeasonName
             ? `This round will be attached to ${activeSeasonName}.`
             : "No active season is set, so this round will not be season-specific yet."}
         </p>

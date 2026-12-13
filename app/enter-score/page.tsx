@@ -6,6 +6,8 @@ import {
 } from "../../lib/auth/get-current-team";
 import { Badge, EmptyState, PageHeader } from "../../components/ui/primitives";
 import { ScoreForm } from "./score-form";
+import { CourseLibraryScoreEntry } from "../../components/rounds/course-library-score-entry";
+import { courseLibraryEnabled, courseLibraryFixturesEnabled, courseLibraryStorageEnabled } from "../../lib/course-library/server";
 
 export const dynamic = "force-dynamic";
 
@@ -245,6 +247,7 @@ export default async function EnterScorePage() {
     );
   }
 
+  const Form = courseLibraryEnabled() ? CourseLibraryScoreEntry : ScoreForm;
   return (
     <section className="space-y-6">
       <EnterScoreHeader
@@ -255,7 +258,9 @@ export default async function EnterScorePage() {
       {scoreEntry.players.length === 0 ? (
         <EmptyState message="No active players found for this team yet." />
       ) : (
-        <ScoreForm
+        <Form
+          fixtureMode={courseLibraryFixturesEnabled()}
+          storageMode={courseLibraryStorageEnabled()}
           teamId={scoreEntry.teamId}
           activeSeasonName={scoreEntry.activeSeasonName}
           players={scoreEntry.players}

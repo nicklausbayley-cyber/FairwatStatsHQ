@@ -170,6 +170,27 @@ try {
   assert.equal(await page.getByRole("combobox",{name:"Active golf team"}).count(),0,
     "Removed girls team must disappear from coach team selector");
   console.log("PASS: Chromium removed coach sees only remaining boys team.");
+  await page.getByRole("button",{name:"Sign Out"}).click();
+  await page.waitForURL(url=>url.pathname==="/login",{timeout:45000});
+  await login("boysPlayer");
+  await page.goto(root+"/enter-score",{waitUntil:"domcontentloaded"});
+  let roundWrites=0;
+  page.on("request",request=>{if(new URL(request.url()).pathname==="/api/rounds"&&request.method()!=="GET")roundWrites++;});
+  await page.getByRole("button",{name:"Find a course in the library (preview)",exact:true}).click();
+  await page.getByLabel("Search course or club name").fill("Fairway Demo");
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await page.getByText("Found in the shared library · no live provider request.",{exact:true}).waitFor({state:"visible"});
+  await page.getByRole("button",{name:/Fairway Demo Championship/}).filter({hasText:"Example City"}).click();
+  await page.getByLabel("Select rated tees").selectOption("female:0");
+  await page.getByRole("button",{name:"Back 9",exact:true}).click();
+  await page.getByRole("button",{name:"Use this scorecard (preview)",exact:true}).click();
+  await page.getByText("Independent round · library preview",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await page.getByLabel("Hole 1 score",{exact:true}).count(),0);
+  for(let n=10;n<=18;n++)await page.getByLabel("Hole "+n+" score",{exact:true}).fill("4");
+  await page.getByRole("button",{name:"Validate Scorecard (No Save)",exact:true}).click();
+  await page.getByText(/Library scorecard validated:.*36 strokes/).waitFor({state:"visible"});
+  assert.equal(roundWrites,0);
+  console.log("PASS: signed-in player reused a stored rated tee and entered back-nine scores without a round write");
   console.log("ALL real-browser Supabase Auth and team-access revocation checks PASSED.");
 } finally {
   await browser.close();

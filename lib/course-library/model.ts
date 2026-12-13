@@ -21,7 +21,7 @@ export type Tee = {
   ratings: { full: Rating; front: Rating; back: Rating };
   issues: string[];
 };
-export type CourseDetail = CourseSummary & { tees: Tee[] };
+export type CourseDetail = CourseSummary & { tees: Tee[]; versionId?: string };
 
 type Obj = Record<string, unknown>;
 const object = (v: unknown): Obj | null => v !== null && typeof v === "object" && !Array.isArray(v) ? v as Obj : null;
@@ -137,7 +137,7 @@ export function selectScorecard(course: CourseDetail, teeKey: string, selection:
   return {
     provider: course.provider, providerCourseId: course.providerCourseId,
     courseName: course.courseName, clubName: course.clubName, location: { ...course.location },
-    teeName: tee.name, category: tee.category, selection, holes,
+    teeName: tee.name, teeKey: tee.key, versionId: course.versionId ?? null, category: tee.category, selection, holes,
     par: holes.reduce((sum, h) => sum + h.par, 0),
     yardage: holes.every(h => h.yardage !== null) ? holes.reduce((sum, h) => sum + (h.yardage ?? 0), 0) : null,
     rating: {
@@ -147,3 +147,5 @@ export function selectScorecard(course: CourseDetail, teeKey: string, selection:
     }
   };
 }
+
+export type CourseScorecard = NonNullable<ReturnType<typeof selectScorecard>>;

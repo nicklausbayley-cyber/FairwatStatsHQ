@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCourseDrafts } from "./course-draft-context";
 import { draftCourseKey, MAX_DRAFT_COURSES } from "../../lib/course-library/drafts";
-import { allowedSelections, cleanSearch, compactSearch, selectScorecard, type CourseDetail, type CourseSummary, type HoleSelection } from "../../lib/course-library/model";
+import { allowedSelections, cleanSearch, compactSearch, selectScorecard, type CourseDetail, type CourseSummary, type HoleSelection, type CourseScorecard } from "../../lib/course-library/model";
 import { appPanelClassName, inputClassName, primaryButtonClassName, secondaryButtonClassName } from "../ui/primitives";
 
 type LookupResult = { type: "search"; courses: CourseSummary[]; source?: "library" | "provider" | "fixture" } | { type: "detail"; course: CourseDetail };
@@ -26,7 +26,7 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}: {fixtureMode?: boolean; storageMode?: boolean}) {
+export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void}) {
   const drafts = useCourseDrafts();
   const [hydrated,setHydrated]=useState(false);
   useEffect(()=>setHydrated(true),[]);
@@ -116,7 +116,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}:
         <h2 className="text-xl font-semibold">{detail.courseName}</h2>
         <p className="text-sm text-slate-600">{locationText(detail)}</p>
         <p className="text-xs text-slate-500">Source: {detail.provider === "fixture" ? "Fictional test data" : "GolfCourseAPI"} · {detail.providerCourseId} · verify against the course scorecard.</p>
-        {drafts && detail.tees.some(t => allowedSelections(t).length) ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
+        {!onUseScorecard && drafts && detail.tees.some(t => allowedSelections(t).length) ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
           <p className="text-sm text-green-900">Stage all {detail.tees.length} rated tee configurations together in the temporary working library. Invalid layouts remain unavailable for event selection.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButtonClassName}
@@ -161,6 +161,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}:
                 </tr>)}</tbody>
               </table>
             </div>
+            {onUseScorecard ? <button type="button" className={primaryButtonClassName} onClick={()=>onUseScorecard(structuredClone(scorecard))}>Use this scorecard (preview)</button> : null}
             <p className="text-xs text-slate-500">Missing provider values are shown as —, not estimated. Preview only; no team course or score has been saved.</p>
           </> : null}
         </>}
