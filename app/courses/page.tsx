@@ -1,6 +1,6 @@
 import { CourseDraftList } from "../../components/courses/course-draft-list";
 import Link from "next/link";
-import { courseLibraryEnabled } from "../../lib/course-library/server";
+import { courseLibraryEnabled, courseLibraryProductionEnabled } from "../../lib/course-library/server";
 import {
   CourseManager,
   type CourseHole,
@@ -133,8 +133,8 @@ export default async function CoursesPage() {
 
   return (
     <section className="space-y-4">
-      {courseLibraryEnabled() ? <Link href="/course-library" className="inline-flex rounded-md border border-green-700 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-50">Explore Universal Course Library (preview)</Link> : null}
-      {courseLibraryEnabled() ? <CourseDraftList /> : null}
+      {courseLibraryEnabled(currentTeam.team.id) ? <Link href="/course-library" className="inline-flex rounded-md border border-green-700 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-50">{courseLibraryProductionEnabled(currentTeam.team.id)?"Explore Universal Course Library":"Explore Universal Course Library (preview)"}</Link> : null}
+      {courseLibraryEnabled(currentTeam.team.id) && !courseLibraryProductionEnabled(currentTeam.team.id) ? <CourseDraftList /> : null}
       <CourseManager courses={coursesData.courses} />
     </section>
   );

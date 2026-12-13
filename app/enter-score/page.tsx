@@ -11,7 +11,8 @@ import { Badge, EmptyState, PageHeader } from "../../components/ui/primitives";
 import { offseasonPreviewEnabled, offseasonLocalStorageEnabled } from "../../lib/offseason/server";
 import { ScoreForm } from "./score-form";
 import { CourseLibraryScoreEntry } from "../../components/rounds/course-library-score-entry";
-import { courseLibraryEnabled, courseLibraryFixturesEnabled, courseLibraryStorageEnabled } from "../../lib/course-library/server";
+import Link from "next/link";
+import { courseLibraryEnabled, courseLibraryFixturesEnabled, courseLibraryStorageEnabled, courseLibraryProductionEnabled } from "../../lib/course-library/server";
 
 export const dynamic = "force-dynamic";
 
@@ -262,7 +263,8 @@ export default async function EnterScorePage() {
       for(const row of data??[])libraryEvents.push({id:row.id,name:row.name,eventDate:row.event_date,card:row.library_scorecard as unknown as CourseScorecard});
     }
   }
-  const Form = courseLibraryEnabled() ? CourseLibraryScoreEntry : ScoreForm;
+  const productionDiscovery=courseLibraryProductionEnabled(currentTeam.team.id);
+  const Form = courseLibraryEnabled(currentTeam.team.id) && !productionDiscovery ? CourseLibraryScoreEntry : ScoreForm;
   return (
     <section className="space-y-6">
       <EnterScoreHeader
@@ -270,6 +272,7 @@ export default async function EnterScorePage() {
         activeSeasonName={scoreEntry.activeSeasonName}
       />
 
+      {productionDiscovery?<Link href="/course-library" className="inline-flex rounded-md border border-green-700 px-4 py-2 text-sm font-semibold text-green-800">Explore Universal Course Library (discovery pilot)</Link>:null}
       {scoreEntry.players.length === 0 ? (
         <EmptyState message="No active players found for this team yet." />
       ) : (
@@ -277,7 +280,7 @@ export default async function EnterScorePage() {
           offseasonPreview={offseasonPreviewEnabled()}
           offseasonPersist={offseasonLocalStorageEnabled()}
           fixtureMode={courseLibraryFixturesEnabled()}
-          storageMode={courseLibraryStorageEnabled()}
+          storageMode={courseLibraryStorageEnabled(currentTeam.team.id)}
           teamId={scoreEntry.teamId}
           activeSeasonName={scoreEntry.activeSeasonName}
           players={scoreEntry.players}

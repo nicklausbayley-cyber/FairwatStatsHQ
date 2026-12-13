@@ -4,43 +4,24 @@ import { CourseProviderError, fetchCourseProvider, type ProviderRequest } from "
 import { fixtureLookup } from "./fixtures";
 import { configuredCallCap, lookupWithStorage } from "./storage";
 import { createCourseLibraryStore } from "./storage-server";
+import { fixtureMode,libraryEnabled,storageEnabled,productionLibraryEnabled } from "./config";
 
-// Stage 1 is deliberately unavailable in deployed builds until license,
-// durable storage, distributed quota controls and production rollout are approved.
-export function courseLibraryFixturesEnabled() {
-  return process.env.NODE_ENV === "development" && process.env.GOLFCOURSE_LIBRARY_FIXTURES === "1";
-}
-
-export function courseLibraryEnabled() {
-  return process.env.NODE_ENV === "development" &&
-    process.env.GOLFCOURSE_LIBRARY_ENABLED === "1" &&
-    (courseLibraryFixturesEnabled() || Boolean(process.env.GOLFCOURSE_API_KEY?.trim()));
-}
-
+// Production discovery is an explicitly enabled, team-allowlisted pilot.
+export function courseLibraryFixturesEnabled(){return fixtureMode(process.env);}
+export function courseLibraryEnabled(teamId?:string){return libraryEnabled(process.env,teamId);}
+export function courseLibraryProductionEnabled(teamId?:string){return productionLibraryEnabled(process.env,teamId);}
 const guard = globalThis as typeof globalThis & {
   fshqCourseLibraryBudget?: { day: string; count: number; lastRequest: number };
 };
 
-// Durable storage is deliberately opt-in, and this branch remains dev-only.
-export function courseLibraryStorageEnabled() {
-  if(!courseLibraryEnabled()||process.env.GOLFCOURSE_LIBRARY_STORAGE!=="1")return false;
-  if(courseLibraryFixturesEnabled()){
-    // Synthetic reference records must never be written to hosted Supabase.
-    try {
-      const url=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL??"");
-      return url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);
-    } catch { return false; }
-  }
-  return process.env.GOLFCOURSE_LIBRARY_REUSE_APPROVED==="1" &&
-    Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY);
-}
+export function courseLibraryStorageEnabled(teamId?:string){return storageEnabled(process.env,teamId);}
 
-export async function queryCourseLibrary(request: ProviderRequest, forceProvider = false) {
-  if (!courseLibraryEnabled()) throw new CourseProviderError(503, "Course library preview is disabled.");
-  if(process.env.GOLFCOURSE_LIBRARY_STORAGE==="1"&&!courseLibraryStorageEnabled()) {
-    throw new CourseProviderError(503,"Shared storage is not authorized in this environment. Use the read-only preview or a disposable local database.");
+export async function queryCourseLibrary(request: ProviderRequest, forceProvider = false, teamId?:string) {
+  if (!courseLibraryEnabled(teamId)) throw new CourseProviderError(503, "Course library is not enabled for this team.");
+  if(process.env.GOLFCOURSE_LIBRARY_STORAGE==="1"&&!courseLibraryStorageEnabled(teamId)) {
+    throw new CourseProviderError(503,"Shared storage is not enabled for this environment. Use the development preview or authorized pilot.");
   }
-  if(courseLibraryStorageEnabled()) {
+  if(courseLibraryStorageEnabled(teamId)) {
     const fixture=courseLibraryFixturesEnabled();
     return lookupWithStorage(request,{
       store:createCourseLibraryStore(),provider:fixture?"fixture":"golfcourseapi",

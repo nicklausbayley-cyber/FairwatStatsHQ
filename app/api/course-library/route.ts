@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   }
   const current = await getCurrentTeam();
   if (!current.data) return respond({ message: "Sign in with an authorized team account." }, authStatusCode(current.status));
-  if (!courseLibraryEnabled()) return respond({ message: "Course library preview is disabled." }, 503);
+  if (!courseLibraryEnabled(current.data.team.id)) return respond({ message: "Course library is not enabled for this team." }, 503);
   let input: unknown;
   try { input = await request.json(); } catch { return respond({ message: "Invalid request." }, 400); }
   if (!input || typeof input !== "object" || Array.isArray(input)) return respond({ message: "Invalid request." }, 400);
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     lookup = { type: "detail", id: body.id };
   } else return respond({ message: "Invalid course lookup." }, 400);
   try {
-    return respond(await queryCourseLibrary(lookup, lookup.type === "search" && body.forceProvider === true));
+    return respond(await queryCourseLibrary(lookup, lookup.type === "search" && body.forceProvider === true, current.data.team.id));
   } catch (error) {
     if (error instanceof CourseProviderError) return respond({ message: error.message }, error.status);
     return respond({ message: "Unable to load course data." }, 500);
