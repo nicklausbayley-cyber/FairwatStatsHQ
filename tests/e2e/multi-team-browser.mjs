@@ -152,10 +152,45 @@ try {
   assert.equal(await page.getByRole("combobox",{name:"Active golf team"}).count(),0,
     "Single-team coach should not see selector");
   console.log("PASS: Chromium sign-out and single-team coach login hid team selector.");
+  const coachSupportStatus=await page.evaluate(async teamId=>{
+    const response=await fetch("/api/support/course-library",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({teamId,type:"search",query:"Fairway Demo"})});
+    return response.status;
+  },fixture.teams.boys);
+  assert.equal(coachSupportStatus,403,"Normal coach cannot access support lookup");
 
   await page.getByRole("button",{name:"Sign Out"}).click();
   await page.waitForURL(url=>url.pathname==="/login",{timeout:45000});
+  // Ordinary school coach cannot use the separate platform support route.
+  const denied=await page.evaluate(async teamId=>{
+    const response=await fetch("/api/support/course-library",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({teamId,type:"search",query:"Fairway Demo"})});
+    return response.status;
+  },fixture.teams.boys);
+  // After sign-out the endpoint must also deny access; no provider request.
+  assert.ok([401,403].includes(denied));
   await login("platform");
+  const supportPath="/support/teams/"+fixture.teams.boys+"/courses";
+  await page.goto(root+supportPath,{waitUntil:"domcontentloaded"});
+  const support=page.getByRole("region",{name:"Support universal course library",exact:true});
+  await support.getByRole("heading",{name:"Universal Course Library",exact:true}).waitFor({state:"visible"});
+  await support.getByLabel("Search course or club name").fill("Fairway Demo");
+  await support.getByRole("button",{name:"Search",exact:true}).click();
+  await support.getByRole("button",{name:/Fairway Demo Championship/}).filter({hasText:"Example City"}).click();
+  await support.getByRole("button",{name:"Save for CI Boys Varsity Golf",exact:true}).click();
+  await support.getByRole("button",{name:"Saved for CI Boys Varsity Golf",exact:true}).waitFor({state:"visible"});
+  await support.getByRole("combobox",{name:/Link existing manual course to/}).selectOption({label:"CI Existing Manual Course"});
+  await support.getByRole("button",{name:"Save course link",exact:true}).click();
+  await support.getByText("Linked to existing course: CI Existing Manual Course",{exact:true}).waitFor({state:"visible"});
+  await page.reload({waitUntil:"domcontentloaded"});
+  await support.getByText("Linked to existing course: CI Existing Manual Course",{exact:true}).waitFor({state:"visible"});
+  await page.goto(root+"/support/teams/"+fixture.teams.girls+"/courses",{waitUntil:"domcontentloaded"});
+  await support.getByText("No saved library courses yet.",{exact:true}).waitFor({state:"visible"});
+  await page.goto(root+supportPath,{waitUntil:"domcontentloaded"});
+  await support.getByText("Linked to existing course: CI Existing Manual Course",{exact:true}).waitFor({state:"visible"});
+  page.once("dialog",dialog=>dialog.accept());
+  await support.getByRole("button",{name:"Remove saved course",exact:true}).click();
+  await support.getByText("No saved library courses yet.",{exact:true}).waitFor({state:"visible"});
+  await page.getByRole("button",{name:/CI Existing Manual Course/}).waitFor({state:"visible"});
+  console.log("PASS: support owner without team membership searches, saves, links and removes a course for the selected team; no other-team leak; manual course retained");
   await page.goto(root+"/onboarding",{waitUntil:"domcontentloaded"});
   const girlsRow=page.locator("tbody tr")
     .filter({hasText:"Demo Dual Coach"})

@@ -9,6 +9,7 @@ on:
       - 'database/candidates/offseason-development.sql'
       - 'database/schema.sql'
       - 'database/release/**'
+      - 'database/support-*.sql'
       - 'database/migrations/add-staff-team-access.sql'
       - 'database/tests/course-library/**'
       - '.github/workflows/course-library-db.yml'
@@ -73,3 +74,11 @@ jobs:
           cmp "$RUNNER_TEMP/before-release" "$RUNNER_TEMP/after-release"
           sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci < database/tests/course-library/release-assertions.sql
           echo "PASS: exact release bundle preserves all pre-existing course and score records"
+
+      - name: Verify support authorization, auditing and legacy preservation
+        run: |
+          set -euo pipefail
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci -c 'ALTER TABLE auth.users ADD COLUMN email text, ADD COLUMN email_confirmed_at timestamptz;'
+          for file in database/support-readonly-inventory.sql database/support-admin-audit.sql database/support-course-management.sql database/support-course-actor-permissions.sql database/release/support-course-library.sql database/tests/course-library/support-library-assertions.sql; do
+            sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci < "$file"
+          done

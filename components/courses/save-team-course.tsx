@@ -1,5 +1,5 @@
 "use client";
-import {useState} from "react";
+import {useState,useEffect} from "react";
 import {useRouter} from "next/navigation";
 import type {SupportCourseTarget} from "../../lib/support/course-library-client";
 import type {CourseDetail} from "../../lib/course-library/model";
@@ -7,6 +7,7 @@ import {primaryButtonClassName} from "../ui/primitives";
 export function SaveTeamCourse({course,teamId,saved,supportTarget}:{course:CourseDetail;teamId:string;saved:boolean;supportTarget?:SupportCourseTarget}){
   const router=useRouter();
   const [busy,setBusy]=useState(false),[done,setDone]=useState(false),[message,setMessage]=useState("");
+  useEffect(()=>{if(!saved)setDone(false);},[saved]);
   async function save(){
     if(busy||saved||done)return;
     setBusy(true);setMessage("");

@@ -57,7 +57,8 @@ begin
    returning to_jsonb(team_course_library) into v_after;
    v_changed:=found;
  else
-   delete from public.team_course_library where team_id=p_team and provider=p_provider and provider_course_id=p_course_id;
+   delete from public.team_course_library where team_id=p_team and provider=p_provider and provider_course_id=p_course_id
+   returning to_jsonb(team_course_library) into v_before;
    v_changed:=found;
  end if;
  if v_changed then
