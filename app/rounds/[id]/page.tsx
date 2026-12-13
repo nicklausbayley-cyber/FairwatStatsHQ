@@ -1,4 +1,9 @@
 import Link from "next/link";
+import {libraryLocalWritesEnabled} from "../../../lib/course-library/persistence";
+import type {CourseScorecard} from "../../../lib/course-library/model";
+import type {DevelopmentHole} from "../../../lib/offseason/model";
+import {LibraryRoundEditor} from "../../../components/rounds/library-round-editor";
+import {HistoricalScorecard} from "../../../components/courses/historical-scorecard";
 import { redirect } from "next/navigation";
 import {
   isTeamStaff,
@@ -235,6 +240,13 @@ export default async function RoundDetailsPage({
   ]);
 
   const rawHoles = roundHolesResult.data ?? [];
+  let savedCard:CourseScorecard|null=null;
+  if(libraryLocalWritesEnabled()){
+    const {data,error}=await supabase.from("rounds").select("library_scorecard").eq("team_id",team.id).eq("id",round.id).maybeSingle();
+    if(error)return <section className="space-y-6"><EmptyState title="Saved scorecard unavailable" message="Unable to read local library references."/></section>;
+    savedCard=data?.library_scorecard as unknown as CourseScorecard|null??null;
+  }
+  const libraryEntries:DevelopmentHole[]=savedCard?rawHoles.map(h=>({holeNumber:h.hole_number,par:h.par,handicap:h.handicap,yardage:savedCard!.holes.find(x=>x.holeNumber===h.hole_number)?.yardage??null,score:h.score,putts:h.putts,fir:h.fir,gir:h.gir,firMissDirection:h.fir_miss_direction,girMissDirection:h.gir_miss_direction,penalty:h.penalty})):[];
   const courseId =
     rawHoles.find((hole) => hole.course_id)
       ?.course_id ?? null;
@@ -276,7 +288,7 @@ export default async function RoundDetailsPage({
     playerName: `${player.first_name} ${player.last_name}`,
     eventId: round.event_id,
     eventName: eventResult.data?.name ?? null,
-    courseName: course?.name ?? null,
+    courseName: savedCard?.courseName ?? course?.name ?? null,
     submittedByName:
       submittedByResult.data?.full_name ?? null,
     playedOn: round.played_on,
@@ -419,6 +431,7 @@ export default async function RoundDetailsPage({
         </div>
       </div>
 
+      {savedCard?<HistoricalScorecard card={savedCard}/>:null}
       {roundDetails.holeEntries.length > 0 ? (
         <RoundScorecard
           holes={roundDetails.holeEntries}
@@ -430,7 +443,7 @@ export default async function RoundDetailsPage({
         />
       )}
 
-      {isTeamStaff(role) ? (
+      {isTeamStaff(role) ? (savedCard ? <LibraryRoundEditor id={round.id} teamId={team.id} kind="round" playerName={roundDetails.playerName} playedOn={round.played_on} card={savedCard} entries={libraryEntries} notes={round.notes} returnPath={"/players/"+round.player_id}/> :
         <RoundManagement
           round={roundDetails}
           events={eventOptions}

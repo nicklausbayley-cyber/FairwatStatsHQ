@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {libraryLocalWritesEnabled} from "../../lib/course-library/persistence";
 import {redirect} from "next/navigation";
 import {requireCurrentTeam,isTeamStaff} from "../../lib/auth/get-current-team";
 import {offseasonPreviewEnabled,offseasonLocalStorageEnabled} from "../../lib/offseason/server";
@@ -33,6 +34,6 @@ export default async function OffSeasonPage(){
   return <section className="space-y-6">
     <PageHeader eyebrow="Player Development" title="Off-Season Development" description={current.team.name+" · Individual development rounds only. Official team season and lineup statistics are not affected."}
       action={<Link href={isTeamStaff(current.role)?"/dashboard":"/enter-score"} className={secondaryButtonClassName}>{isTeamStaff(current.role)?"Team Season":"Back to Enter Score"}</Link>}/>
-    <DevelopmentOverview records={records} localStorageEnabled={localStorageEnabled} loadError={loadError}/>
+    <DevelopmentOverview records={records} localStorageEnabled={localStorageEnabled} loadError={loadError} managementTeamId={localStorageEnabled&&libraryLocalWritesEnabled()&&isTeamStaff(current.role)?current.team.id:undefined}/>
   </section>;
 }

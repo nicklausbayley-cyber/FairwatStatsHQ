@@ -1,4 +1,7 @@
 import Link from "next/link";
+import {libraryLocalWritesEnabled} from "../../../../lib/course-library/persistence";
+import type {CourseScorecard} from "../../../../lib/course-library/model";
+import {HistoricalScorecard} from "../../../../components/courses/historical-scorecard";
 import { eventHoleSelectionLabel } from "../../../../lib/events/hole-selection";
 import { requireTeamStaff } from "../../../../lib/auth/get-current-team";
 import {
@@ -168,6 +171,11 @@ export default async function EventReportPage({
     );
   }
 
+  let savedCard:CourseScorecard|null=null;
+  if(libraryLocalWritesEnabled()){
+    const {data}=await currentTeam.supabase.from("events").select("library_scorecard").eq("team_id",currentTeam.team.id).eq("id",id).maybeSingle();
+    savedCard=data?.library_scorecard as unknown as CourseScorecard|null??null;
+  }
   return (
     <section className="space-y-6 print:space-y-3 print:text-black">
       <style>{`
@@ -213,6 +221,7 @@ export default async function EventReportPage({
         />
       </div>
 
+      {savedCard?<HistoricalScorecard card={savedCard}/>:null}
       <div className="hidden border-b border-slate-300 pb-3 print:block">
         <h1 className="text-2xl font-bold text-slate-950">
           {report.teamName}

@@ -74,7 +74,7 @@ export function EventsList({
       ) : null}
 
       {eventsData.status === "ready" && eventsData.events.length > 0 ? (
-        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} />
+        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
     </section>
   );
