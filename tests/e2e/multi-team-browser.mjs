@@ -97,6 +97,11 @@ try {
   assert.equal(eventWrites,0,"Event drafts must never write");
   page.off("request",countRequests);
   console.log("PASS: fictional library course, all rated tees, back-nine scorecard, no event write and exactly two offline lookups");
+  await page.getByLabel("Save library event to disposable local test database",{exact:true}).check();
+  await page.getByRole("button",{name:"Save Library Event (Local Test)",exact:true}).click();
+  await page.getByText("Library event saved in the local test database.",{exact:true}).waitFor({state:"visible"});
+  await page.getByText("CI fictional library event",{exact:true}).waitFor({state:"visible"});
+  console.log("PASS: coach saved an actual event with a fictional immutable rated scorecard");
   const selector=page.getByRole("combobox",{name:"Active golf team"});
   await selector.waitFor({state:"visible"});
   assert.equal(await selector.inputValue(),fixture.teams.boys,
@@ -217,6 +222,19 @@ try {
   await page.getByText(/No off-season rounds match these filters/).waitFor({state:"visible"});
   assert.equal(await page.getByText("Bradley BoysOnly",{exact:true}).count(),0);
   console.log("PASS: off-season local save, player own view, coach view, unrelated school isolation");
+  await page.getByRole("button",{name:"Sign Out"}).click();
+  await page.waitForURL(url=>url.pathname==="/login",{timeout:45000});
+  await login("boysPlayer");
+  await page.goto(root+"/enter-score",{waitUntil:"domcontentloaded"});
+  const savedSelector=page.getByRole("combobox",{name:"Saved library event (local test)"});
+  await savedSelector.selectOption({label:"CI fictional library event (2027-04-15)"});
+  await page.getByText("Saved library event · CI fictional library event",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await page.getByRole("combobox",{name:"Round classification"}).isDisabled(),true);
+  assert.equal(await page.getByLabel("Hole 1 score",{exact:true}).count(),0);
+  for(let n=10;n<=18;n++)await page.getByLabel("Hole "+n+" score",{exact:true}).fill("4");
+  await page.getByRole("button",{name:"Save Library Round (Local Test)",exact:true}).click();
+  await page.getByText("Library round saved in the local test database.",{exact:true}).waitFor({state:"visible"});
+  console.log("PASS: player saved the coach's event scorecard with locked classification and exact holes");
   console.log("ALL real-browser Supabase Auth and team-access revocation checks PASSED.");
 } finally {
   await browser.close();

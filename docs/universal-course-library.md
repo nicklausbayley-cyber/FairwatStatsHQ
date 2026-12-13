@@ -57,3 +57,5 @@ The candidate `database/candidates/library-event-round-storage.sql` adds optiona
 
 ### Local write workflow
 On disposable loopback Supabase only, apply the reference candidate after the shared library candidate, enable `FSHQ_LIBRARY_LOCAL_WRITES=1` along with the existing fixture/storage/off-season flags. The Events draft has a separate opt-in checkbox to save a fictional library event. On Enter Score choose the saved library event; its rated tees, holes and date are locked, and the form offers Save Library Round (Local Test). Independently selected library rounds may opt into a local save when explicitly classified in-season. Without the new write flag all the prior preview workflows remain unchanged. No hosted or production writes are enabled.
+
+Independent PostgreSQL checks now apply the full legacy schema and reference candidate; verify old course versions after refresh, event-season consistency, complete round rollback on a failed hole write, and legacy write restrictions. The browser workflow also saves a fictional event and later submits its scorecard using a real local player login.

@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'database/candidates/course-library-storage.sql'
+      - 'database/candidates/library-event-round-storage.sql'
+      - 'database/schema.sql'
+      - 'database/migrations/add-staff-team-access.sql'
       - 'database/tests/course-library/**'
       - '.github/workflows/course-library-db.yml'
   workflow_dispatch:
@@ -45,3 +48,10 @@ jobs:
           count="$(cat "$RUNNER_TEMP"/quota-{1..6} | grep -c '^t$' || true)"
           test "$count" = 1
           echo 'PASS: six competing calls, exactly one reservation'
+
+      - name: Verify atomic official event and round persistence
+        run: |
+          set -euo pipefail
+          for file in database/tests/course-library/records-prepare.sql database/schema.sql database/migrations/add-staff-team-access.sql database/candidates/library-event-round-storage.sql database/tests/course-library/records.sql; do
+            sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_course_ci < "$file"
+          done
