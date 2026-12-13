@@ -1,8 +1,8 @@
 import Link from "next/link";
-import {libraryLocalWritesEnabled} from "../../lib/course-library/persistence";
+import {libraryRecordWritesEnabled} from "../../lib/course-library/persistence";
 import {redirect} from "next/navigation";
 import {requireCurrentTeam,isTeamStaff} from "../../lib/auth/get-current-team";
-import {offseasonPreviewEnabled,offseasonLocalStorageEnabled} from "../../lib/offseason/server";
+import {offseasonPreviewEnabled,offseasonReadsEnabled,offseasonWritesEnabled} from "../../lib/offseason/server";
 import type {DevelopmentRound,DevelopmentRecord} from "../../lib/offseason/model";
 import {DevelopmentOverview} from "../../components/offseason/development-overview";
 import {PageHeader,secondaryButtonClassName} from "../../components/ui/primitives";
@@ -10,8 +10,9 @@ import {PageHeader,secondaryButtonClassName} from "../../components/ui/primitive
 export const dynamic="force-dynamic";
 export default async function OffSeasonPage(){
   const current=await requireCurrentTeam();
-  if(!offseasonPreviewEnabled())redirect(isTeamStaff(current.role)?"/dashboard":"/enter-score");
-  const localStorageEnabled=offseasonLocalStorageEnabled();
+  if(!offseasonPreviewEnabled(current.team.id)&&!offseasonReadsEnabled())redirect(isTeamStaff(current.role)?"/dashboard":"/enter-score");
+  const localStorageEnabled=offseasonReadsEnabled();
+  const production=process.env.VERCEL_ENV==="production";
   const records:DevelopmentRecord[]=[];
   let loadError:string|undefined;
   if(localStorageEnabled){
@@ -34,6 +35,6 @@ export default async function OffSeasonPage(){
   return <section className="space-y-6">
     <PageHeader eyebrow="Player Development" title="Off-Season Development" description={current.team.name+" · Individual development rounds only. Official team season and lineup statistics are not affected."}
       action={<Link href={isTeamStaff(current.role)?"/dashboard":"/enter-score"} className={secondaryButtonClassName}>{isTeamStaff(current.role)?"Team Season":"Back to Enter Score"}</Link>}/>
-    <DevelopmentOverview records={records} localStorageEnabled={localStorageEnabled} loadError={loadError} managementTeamId={localStorageEnabled&&libraryLocalWritesEnabled()&&isTeamStaff(current.role)?current.team.id:undefined}/>
+    <DevelopmentOverview records={records} localStorageEnabled={localStorageEnabled} production={production} loadError={loadError} managementTeamId={offseasonWritesEnabled(current.team.id)&&libraryRecordWritesEnabled(current.team.id)&&isTeamStaff(current.role)?current.team.id:undefined}/>
   </section>;
 }

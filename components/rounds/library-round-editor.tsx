@@ -16,7 +16,7 @@ function ShotField({h,kind,onChange}:{h:Editable;kind:ShotKind;onChange:(value:s
  {kind==="gir"?<><option value="short">Miss short</option><option value="long">Miss long</option></>:null}
  </select>;
 }
-export function LibraryRoundEditor({id,teamId,kind,playerName,playedOn,card,entries,notes,returnPath,onDone}:{id:string;teamId:string;kind:"round"|"offseason";playerName:string;playedOn:string;card:CourseScorecard;entries:DevelopmentHole[];notes:string|null;returnPath?:string;onDone?:()=>void}){
+export function LibraryRoundEditor({id,teamId,kind,playerName,playedOn,card,entries,notes,returnPath,onDone,production=false}:{id:string;teamId:string;kind:"round"|"offseason";playerName:string;playedOn:string;card:CourseScorecard;entries:DevelopmentHole[];notes:string|null;returnPath?:string;onDone?:()=>void;production?:boolean}){
  const router=useRouter();
  const [refreshing,startRefresh]=useTransition();
  const [editing,setEditing]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState<{type:"success"|"error";text:string}|null>(null);
@@ -44,7 +44,7 @@ export function LibraryRoundEditor({id,teamId,kind,playerName,playedOn,card,entr
   }catch(e){setMessage({type:"error",text:e instanceof Error?e.message:"Unable to manage round."});}finally{setBusy(false);}
  }
  return <div className={appPanelClassName+" space-y-4 p-4"}>
-  <h2 className="font-semibold">Manage saved {kind==="offseason"?"off-season":"library"} round (local test)</h2>
+  <h2 className="font-semibold">Manage saved {kind==="offseason"?"off-season":"library"} round{production?"":" (local test)"}</h2>
   <p className="text-sm text-slate-600">{playerName} · {playedOn} · {card.courseName} · {card.teeName}. Original player, date, course, tees and event/season association are locked.</p>
   {message?<Message type={message.type}>{message.text}</Message>:null}
   {!editing?<div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClassName} disabled={busy||refreshing} onClick={()=>{setHoles(initial());setNote(notes??"");setMessage(null);setEditing(true);}}>Correct Library Scores</button><button type="button" className={dangerButtonClassName} disabled={busy||refreshing} onClick={()=>void submit("delete")}>Delete Library Round</button></div>:
@@ -58,7 +58,7 @@ export function LibraryRoundEditor({id,teamId,kind,playerName,playedOn,card,entr
    <td className="p-2"><input className={inputClassName+" w-16"} type="number" min={0} max={99} aria-label={"Hole "+h.holeNumber+" penalty"} value={h.penalty} onChange={e=>edit(i,{penalty:e.target.value})}/></td></tr>)}</tbody>
    </table></div>
    <label className="block space-y-1"><span className="text-sm font-semibold">Notes</span><textarea className={inputClassName} maxLength={2000} rows={3} value={note} onChange={e=>setNote(e.target.value)}/></label>
-   <div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClassName} disabled={busy||refreshing} onClick={()=>setEditing(false)}>Cancel</button><button type="submit" className={primaryButtonClassName} disabled={busy||refreshing||!ready}>{busy?"Saving...":"Save Library Score Corrections (Local Test)"}</button></div>
+   <div className="flex flex-wrap gap-2"><button type="button" className={secondaryButtonClassName} disabled={busy||refreshing} onClick={()=>setEditing(false)}>Cancel</button><button type="submit" className={primaryButtonClassName} disabled={busy||refreshing||!ready}>{busy?"Saving...":production?"Save Library Score Corrections":"Save Library Score Corrections (Local Test)"}</button></div>
   </form>}
  </div>;
 }

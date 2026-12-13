@@ -88,6 +88,8 @@ export type ScoreFormProps = {
   libraryEvent?:SavedLibraryEvent;
   libraryEvents?:SavedLibraryEvent[];
   libraryLocalWrites?:boolean;
+  libraryProductionWrites?:boolean;
+  offseasonProduction?:boolean;
   savedLibraryCourses?:import("../../lib/course-library/favorites").TeamLibraryCourse[];
   offseasonPreview?: boolean;
   offseasonPersist?: boolean;
@@ -283,12 +285,14 @@ export function ScoreForm({
   libraryScorecard,
   libraryEvent,
   libraryLocalWrites=false,
+  libraryProductionWrites=false,
+  offseasonProduction=false,
   offseasonPreview=false,
   offseasonPersist=false
 }: ScoreFormProps) {
-  const savedEvent = previewReadOnly&&libraryLocalWrites ? libraryEvent : undefined;
-  const previewCard = previewReadOnly ? savedEvent?.card??libraryScorecard : undefined;
-  const canClassify=previewReadOnly&&offseasonPreview;
+  const savedEvent = libraryLocalWrites ? libraryEvent : undefined;
+  const previewCard = previewReadOnly||libraryProductionWrites ? savedEvent?.card??libraryScorecard : undefined;
+  const canClassify=(previewReadOnly||offseasonProduction)&&offseasonPreview;
   const drafts=useOffseasonDrafts();
   const router=useRouter();
   const [classification,setClassification]=useState<RoundClassification>(canClassify&&previewCard&&!savedEvent?"off_season":"in_season");
@@ -622,7 +626,7 @@ export function ScoreForm({
       }catch(error){setMessage({type:"error",text:error instanceof Error?error.message:"Unable to validate the off-season round."});}
       return;
     }
-    if(previewCard&&libraryLocalWrites&&saveLibraryLocal){
+    if(previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites)){
       setIsSubmitting(true);
       try{
         const response=await fetch("/api/library-records",{method:"POST",mode:"same-origin",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"round",teamId,round:{...input,classification:"in_season"},library:libraryReference(previewCard)})});
@@ -700,7 +704,7 @@ export function ScoreForm({
         <p className="text-sm text-slate-600">{isOffseason?"Individual development only. No event, season or lineup eligibility.":"Normal team season entry. Choose a team event if applicable."}</p>
         <Link href="/off-season" className="text-sm font-semibold text-green-800 underline">View off-season development</Link>
       </div>:null}
-      {previewCard&&libraryLocalWrites&&!isOffseason?<label className="flex items-center gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm"><input type="checkbox" checked={saveLibraryLocal} onChange={e=>setSaveLibraryLocal(e.target.checked)}/>Save library round to disposable local test database</label>:null}
+      {previewCard&&libraryLocalWrites&&!libraryProductionWrites&&!isOffseason?<label className="flex items-center gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm"><input type="checkbox" checked={saveLibraryLocal} onChange={e=>setSaveLibraryLocal(e.target.checked)}/>Save library round to disposable local test database</label>:null}
       <div className="grid gap-4 md:grid-cols-2">
         <SelectField
           label="Player"
@@ -723,7 +727,7 @@ export function ScoreForm({
         </SelectField>
 
         {previewCard ? <div className="space-y-2 rounded-md border border-green-200 bg-green-50 p-3">
-          <p className="text-sm font-semibold text-green-900">{savedEvent?"Saved library event · "+savedEvent.name:"Independent round · library preview"}</p>
+          <p className="text-sm font-semibold text-green-900">{savedEvent?"Saved library event · "+savedEvent.name:libraryProductionWrites?"Independent round · library":"Independent round · library preview"}</p>
           <p className="text-sm">{previewCard.courseName} — {previewCard.teeName} ({previewCard.category === "male" ? "men’s" : "women’s"} rating)</p>
           <p className="text-sm"> {eventHoleSelectionLabel(previewCard.selection)} · Par {previewCard.par} · {previewCard.yardage ?? "—"} yds</p>
           <p className="text-xs text-slate-600">Rating {previewCard.rating.courseRating ?? "—"} / Slope {previewCard.rating.slopeRating ?? "—"}. {savedEvent?"Locked to the saved event scorecard.":"Not linked to a team event."}</p>
@@ -843,7 +847,7 @@ export function ScoreForm({
 
       <div className="flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-500">
-          {isOffseason ? "Off-season development only. Official team statistics and lineup eligibility are unchanged." : previewCard&&libraryLocalWrites&&saveLibraryLocal ? "Local test save only. Uses the event season or active season." : previewCard ? "Independent round preview only. No season, event, or statistics will be changed." : activeSeasonName
+          {isOffseason ? "Off-season development only. Official team statistics and lineup eligibility are unchanged." : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Uses the event season or active season.":"Local test save only. Uses the event season or active season." : previewCard ? "Independent round preview only. No season, event, or statistics will be changed." : activeSeasonName
             ? `This round will be attached to ${activeSeasonName}.`
             : "No active season is set, so this round will not be season-specific yet."}
         </p>
@@ -852,7 +856,7 @@ export function ScoreForm({
           disabled={isSubmitting || players.length === 0}
           className={primaryButtonClassName}
         >
-          {isSubmitting ? "Submitting..." : isOffseason ? offseasonPersist ? "Save Off-Season Round (Local Test)" : "Validate Off-Season Round (No Save)" : previewCard&&libraryLocalWrites&&saveLibraryLocal ? "Save Library Round (Local Test)" : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
+          {isSubmitting ? "Submitting..." : isOffseason ? offseasonPersist ? offseasonProduction?"Save Off-Season Round":"Save Off-Season Round (Local Test)" : "Validate Off-Season Round (No Save)" : previewCard&&libraryLocalWrites&&(saveLibraryLocal||libraryProductionWrites) ? libraryProductionWrites?"Submit Library Round":"Save Library Round (Local Test)" : previewReadOnly ? "Validate Scorecard (No Save)" : "Submit Round"}
         </button>
       </div>
     </form>

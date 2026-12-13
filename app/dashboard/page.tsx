@@ -11,5 +11,5 @@ export default async function DashboardPage() {
   const currentTeam = await requireTeamStaff();
   const dashboardData = await getDashboardData(currentTeam);
 
-  return <div className="space-y-4">{offseasonPreviewEnabled()?<nav aria-label="Dashboard views" className="flex flex-wrap gap-2"><span aria-current="page" className="rounded-md bg-green-800 px-4 py-2 text-sm font-semibold text-white">Team Season</span><Link className={secondaryButtonClassName} href="/off-season">Off-Season Development</Link></nav>:null}<DashboardOverview dashboardData={dashboardData} /></div>;
+  return <div className="space-y-4">{offseasonPreviewEnabled(currentTeam.team.id)?<nav aria-label="Dashboard views" className="flex flex-wrap gap-2"><span aria-current="page" className="rounded-md bg-green-800 px-4 py-2 text-sm font-semibold text-white">Team Season</span><Link className={secondaryButtonClassName} href="/off-season">Off-Season Development</Link></nav>:null}<DashboardOverview dashboardData={dashboardData} /></div>;
 }

@@ -7,7 +7,7 @@ import {developmentSummary,type DevelopmentRecord} from "../../lib/offseason/mod
 import {useOffseasonDrafts} from "./draft-context";
 import {EmptyState,appPanelClassName,inputClassName,secondaryButtonClassName} from "../ui/primitives";
 
-export function DevelopmentOverview({records,localStorageEnabled,loadError,managementTeamId}:{records:DevelopmentRecord[];localStorageEnabled:boolean;loadError?:string;managementTeamId?:string}){
+export function DevelopmentOverview({records,localStorageEnabled,loadError,managementTeamId,production=false}:{records:DevelopmentRecord[];localStorageEnabled:boolean;loadError?:string;managementTeamId?:string;production?:boolean}){
   const drafts=useOffseasonDrafts();
   const [managedId,setManagedId]=useState<string|null>(null);
   const [format,setFormat]=useState("all"),[player,setPlayer]=useState("all"),[since,setSince]=useState(""),[until,setUntil]=useState("");
@@ -19,7 +19,7 @@ export function DevelopmentOverview({records,localStorageEnabled,loadError,manag
   const show=(n:number|null,suffix="")=>n===null?"—":n.toFixed(1)+suffix;
   return <div className="space-y-5">
     <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      {localStorageEnabled?"Disposable database test: these rounds are separate from official scores.":"Development preview: validated rounds are held in this browser session only. They clear on reload, sign-out or team change and are not visible to other accounts."}
+      {localStorageEnabled?production?"These development rounds are separate from official season scores.":"Disposable database test: these rounds are separate from official scores.":"Development preview: validated rounds are held in this browser session only. They clear on reload, sign-out or team change and are not visible to other accounts."}
     </div>
     {loadError?<p role="alert" className="text-sm text-red-700">{loadError}</p>:null}
     <div className={appPanelClassName+" grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"}>
@@ -35,10 +35,10 @@ export function DevelopmentOverview({records,localStorageEnabled,loadError,manag
     {rows.length?<div className={appPanelClassName+" overflow-x-auto p-4"}>
       <table className="w-full text-left text-sm"><caption className="sr-only">Off-season development rounds</caption>
         <thead><tr>{["Player","Played","Course / tees","Holes","Score","To par","Record"].map(h=><th key={h} scope="col" className="px-2 py-2">{h}</th>)}</tr></thead>
-        <tbody>{rows.map(r=><tr key={r.id} className="border-t border-slate-100"><td className="px-2 py-2 font-semibold">{r.playerName}</td><td className="px-2 py-2">{r.playedOn}</td><td className="px-2 py-2">{r.course.name??"Manual summary"}{r.course.scorecard?<span className="block text-xs text-slate-500">{r.course.scorecard.teeName} · {r.course.scorecard.category==="male"?"Men's":"Women's"} · {r.course.scorecard.selection.replace("_"," ")}</span>:null}</td><td className="px-2 py-2">{r.holes}</td><td className="px-2 py-2">{r.score}</td><td className="px-2 py-2">{r.par===null?"—":r.score===r.par?"E":r.score>r.par?"+"+(r.score-r.par):r.score-r.par}</td><td className="px-2 py-2">{r.temporary?"Session draft":"Local test"}{managementTeamId&&!r.temporary&&r.course.scorecard?<button type="button" className={secondaryButtonClassName+" ml-2"} onClick={()=>setManagedId(r.id)}>Manage</button>:null}</td></tr>)}</tbody>
+        <tbody>{rows.map(r=><tr key={r.id} className="border-t border-slate-100"><td className="px-2 py-2 font-semibold">{r.playerName}</td><td className="px-2 py-2">{r.playedOn}</td><td className="px-2 py-2">{r.course.name??"Manual summary"}{r.course.scorecard?<span className="block text-xs text-slate-500">{r.course.scorecard.teeName} · {r.course.scorecard.category==="male"?"Men's":"Women's"} · {r.course.scorecard.selection.replace("_"," ")}</span>:null}</td><td className="px-2 py-2">{r.holes}</td><td className="px-2 py-2">{r.score}</td><td className="px-2 py-2">{r.par===null?"—":r.score===r.par?"E":r.score>r.par?"+"+(r.score-r.par):r.score-r.par}</td><td className="px-2 py-2">{r.temporary?"Session draft":production?"Saved":"Local test"}{managementTeamId&&!r.temporary&&r.course.scorecard?<button type="button" className={secondaryButtonClassName+" ml-2"} onClick={()=>setManagedId(r.id)}>Manage</button>:null}</td></tr>)}</tbody>
       </table>
     </div>:<EmptyState message="No off-season rounds match these filters. Validate an off-season round in Enter Score to try this view."/>}
-    {managed?.course.scorecard&&managementTeamId?<div className="space-y-3"><HistoricalScorecard card={managed.course.scorecard}/><LibraryRoundEditor key={managed.id} id={managed.id} teamId={managementTeamId} kind="offseason" playerName={managed.playerName} playedOn={managed.playedOn} card={managed.course.scorecard} entries={managed.holeEntries} notes={managed.notes} onDone={()=>setManagedId(null)}/></div>:null}
+    {managed?.course.scorecard&&managementTeamId?<div className="space-y-3"><HistoricalScorecard card={managed.course.scorecard}/><LibraryRoundEditor production={production} key={managed.id} id={managed.id} teamId={managementTeamId} kind="offseason" playerName={managed.playerName} playedOn={managed.playedOn} card={managed.course.scorecard} entries={managed.holeEntries} notes={managed.notes} onDone={()=>setManagedId(null)}/></div>:null}
     <Link href="/enter-score" className={secondaryButtonClassName}>Enter another round</Link>
   </div>;
 }

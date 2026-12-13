@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {libraryLocalWritesEnabled} from "../../../lib/course-library/persistence";
+import {librarySchemaReady,libraryRecordWritesEnabled,libraryProductionWritesEnabled} from "../../../lib/course-library/persistence";
 import type {CourseScorecard} from "../../../lib/course-library/model";
 import type {DevelopmentHole} from "../../../lib/offseason/model";
 import {LibraryRoundEditor} from "../../../components/rounds/library-round-editor";
@@ -241,7 +241,7 @@ export default async function RoundDetailsPage({
 
   const rawHoles = roundHolesResult.data ?? [];
   let savedCard:CourseScorecard|null=null;
-  if(libraryLocalWritesEnabled()){
+  if(librarySchemaReady()){
     const {data,error}=await supabase.from("rounds").select("library_scorecard").eq("team_id",team.id).eq("id",round.id).maybeSingle();
     if(error)return <section className="space-y-6"><EmptyState title="Saved scorecard unavailable" message="Unable to read local library references."/></section>;
     savedCard=data?.library_scorecard as unknown as CourseScorecard|null??null;
@@ -443,7 +443,7 @@ export default async function RoundDetailsPage({
         />
       )}
 
-      {isTeamStaff(role) ? (savedCard ? <LibraryRoundEditor id={round.id} teamId={team.id} kind="round" playerName={roundDetails.playerName} playedOn={round.played_on} card={savedCard} entries={libraryEntries} notes={round.notes} returnPath={"/players/"+round.player_id}/> :
+      {isTeamStaff(role) ? (savedCard ? (libraryRecordWritesEnabled(team.id)?<LibraryRoundEditor production={libraryProductionWritesEnabled(team.id)} id={round.id} teamId={team.id} kind="round" playerName={roundDetails.playerName} playedOn={round.played_on} card={savedCard} entries={libraryEntries} notes={round.notes} returnPath={"/players/"+round.player_id}/>:<p className="text-sm text-slate-600">Library corrections are temporarily unavailable. Original scorecard is retained.</p>) :
         <RoundManagement
           round={roundDetails}
           events={eventOptions}
