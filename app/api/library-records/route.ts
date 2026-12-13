@@ -53,6 +53,6 @@ export async function POST(request:Request){
     const {data,error}=await db.rpc("library_save_round",{p_actor:user.id,p_team:team.id,p_player:playerId,p_event:eventId,p_card:card as unknown as Json,p_payload:payload as unknown as Json});
     if(error||!data)return reply("Unable to save in-season round. Confirm an assigned season and matching scorecard.",error?.code==="42501"?403:400);
     for(const path of ["/dashboard","/statistics","/coach-insights","/players","/enter-score","/events"])revalidatePath(path);
-    return reply(production?"Library round submitted.":"Library round saved in the local test database.",201,true);
+    return reply(production?"Round submitted successfully.":"Library round saved in the local test database.",201,true);
   }catch(error){return reply(error instanceof Error?error.message:"Unable to validate library record.",400);}
 }
