@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCourseDrafts } from "./course-draft-context";
 import { draftCourseKey, MAX_DRAFT_COURSES } from "../../lib/course-library/drafts";
@@ -28,6 +28,8 @@ const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US"
 
 export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}: {fixtureMode?: boolean; storageMode?: boolean}) {
   const drafts = useCourseDrafts();
+  const [hydrated,setHydrated]=useState(false);
+  useEffect(()=>setHydrated(true),[]);
   const [sessionDetails, setSessionDetails] = useState<CourseDetail[]>([]);
   const [query, setQuery] = useState("");
   const [lastQuery, setLastQuery] = useState("");
@@ -86,11 +88,11 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false}:
           <label htmlFor="course-query" className="block text-sm font-semibold">Search course or club name</label>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input id="course-query" className={inputClassName} value={query} onChange={e => setQuery(e.target.value)}
-              placeholder={fixtureMode ? "e.g. Fairway Demo" : "e.g. Coyote Crossing"} maxLength={80} disabled={busy} />
-            <button className={primaryButtonClassName} disabled={busy || !cleanSearch(query)} type="submit">Search</button>
+              placeholder={fixtureMode ? "e.g. Fairway Demo" : "e.g. Coyote Crossing"} maxLength={80} disabled={!hydrated || busy} />
+            <button className={primaryButtonClassName} disabled={!hydrated || busy || !cleanSearch(query)} type="submit">Search</button>
           </div>
         </form>
-        <p className="text-xs text-slate-500">{fixtureMode ? "Fictional fixture mode · zero GolfCourseAPI requests. Search Fairway Demo." : "Search and first course lookup use provider requests. Reopening loaded courses, staging, and switching tees use no additional requests."}</p>
+        <p className="text-xs text-slate-500">{fixtureMode ? "Fictional fixture mode · zero GolfCourseAPI requests. Search Fairway Demo." : storageMode ? "Stored courses require no provider requests. New course search and detail lookups use the API." : "Search and first course lookup use provider requests. Reopening loaded courses, staging, and switching tees use no additional requests."}</p>
         {busy ? <p role="status" className="text-sm text-slate-600">Loading course data…</p> : null}
         {error ? <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{error}</p> : null}
         {searched && !results.length ? <div className="space-y-2 text-sm text-slate-600">
