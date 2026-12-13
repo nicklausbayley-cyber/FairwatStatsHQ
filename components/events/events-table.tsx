@@ -217,7 +217,7 @@ export function EventsTable({ events, courses, previewReadOnly = false,libraryLo
             const isEditing = editingEventId === event.id;
 
             return (
-              <div key={event.id} className="border-b border-gray-100 last:border-b-0">
+              <div key={event.id} data-event-id={event.id} className="border-b border-gray-100 last:border-b-0">
                 <div className={cn(tableRowClassName, "xl:grid-cols-[1.1fr_0.85fr_0.9fr_1.1fr_1fr_1.4fr] xl:items-center")}>
                   <Cell label="Name" value={event.name} strong />
                   <div>

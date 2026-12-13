@@ -175,5 +175,104 @@ end $$;
 select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
 do $$ begin if exists(select 1 from public.events where library_version_id is not null) or exists(select 1 from public.rounds where library_version_id is not null) then raise exception 'Other school can read records'; end if; end $$;
 reset role;
+-- Management regression reuses the saved and legacy records from above.
+do $$ begin
+ if has_function_privilege('authenticated','public.library_manage_event(uuid,uuid,uuid,text,jsonb,jsonb)','EXECUTE') or
+ has_function_privilege('authenticated','public.library_manage_round(uuid,uuid,uuid,text,jsonb)','EXECUTE') or
+ has_function_privilege('anon','public.library_manage_offseason(uuid,uuid,uuid,text,jsonb)','EXECUTE')
+ then raise exception 'Unexpected public management access'; end if;
+end $$;
+set local role service_role;
+do $$
+declare
+ team_a uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; coach_a uuid:='11111111-1111-4111-8111-111111111111';
+ player_actor uuid:='22222222-2222-4222-8222-222222222222'; coach_b uuid:='33333333-3333-4333-8333-333333333333';
+ player_a uuid:='44444444-4444-4444-8444-444444444444';
+ ev public.events%rowtype; r public.rounds%rowtype; new_event uuid; dev_round uuid;
+ card jsonb; new_card jsonb; latest jsonb; patch jsonb; entries jsonb; dev_payload jsonb;
+ ids uuid[]; original_holes jsonb; legacy_snapshot jsonb; legacy_after jsonb; n_official integer;
+begin
+ select * into strict ev from public.events where library_version_id is not null;
+ select * into strict r from public.rounds where event_id=ev.id;
+ card:=r.library_scorecard;
+ latest:=public.course_library_detail('fixture','record01');
+ new_card:=card||jsonb_build_object('versionId',latest->'versionId','teeName',latest->'tees'->0->'name');
+ select jsonb_build_array((select jsonb_agg(to_jsonb(c) order by id) from public.courses c),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.course_holes h),
+ (select jsonb_agg(to_jsonb(e) order by id) from public.events e where library_version_id is null),
+ (select jsonb_agg(to_jsonb(t) order by id) from public.rounds t where library_version_id is null),
+ (select jsonb_agg(to_jsonb(h) order by h.id) from public.round_holes h join public.rounds t on t.id=h.round_id where t.library_version_id is null)) into legacy_snapshot;
+ begin
+   perform public.library_manage_event(coach_a,team_a,ev.id,'delete',null,null);
+   raise exception 'Scored event deletion allowed';
+ exception when check_violation then null; end;
+ begin
+   perform public.library_manage_event(coach_a,team_a,ev.id,'update',jsonb_build_object('name','Forbidden date','eventType','match','eventDate','2026-04-16'),null);
+   raise exception 'Scored event date changed';
+ exception when check_violation then null; end;
+ begin
+   perform public.library_manage_event(coach_a,team_a,ev.id,'update',jsonb_build_object('name','Forbidden tee','eventType','match','eventDate',ev.event_date),new_card);
+   raise exception 'Scored event scorecard changed';
+ exception when check_violation then null; end;
+ perform public.library_manage_event(coach_a,team_a,ev.id,'update',jsonb_build_object('name','Corrected event','eventType','qualifier','eventDate',ev.event_date),null);
+ if not exists(select 1 from public.events where id=ev.id and name='Corrected event' and library_scorecard=card and season_id=ev.season_id) then raise exception 'Metadata edit changed scorecard or season'; end if;
+ new_event:=public.library_create_event(coach_a,team_a,'Unscored event','practice','2026-05-01',card);
+ perform public.library_manage_event(coach_a,team_a,new_event,'update',jsonb_build_object('name','Unscored corrected','eventType','match','eventDate','2026-05-02'),new_card);
+ if not exists(select 1 from public.events where id=new_event and event_date='2026-05-02' and library_scorecard=new_card) then raise exception 'Unscored event not updated'; end if;
+ perform public.library_manage_event(coach_a,team_a,new_event,'delete',null,null);
+
+ select array_agg(id order by hole_number) into ids from public.round_holes where round_id=r.id;
+ select jsonb_agg(h||jsonb_build_object('score',case when ord=1 then 5 else 4 end,'putts',2,'fir',case when ord=1 then null else false end,'gir',case when ord=1 then null else false end,'penalty',0,'firMissDirection',null,'girMissDirection',null) order by ord)
+ into entries from jsonb_array_elements(card->'holes') with ordinality x(h,ord);
+ patch:=jsonb_build_object('classification','in_season','playerId',player_a,'playedOn',r.played_on,'holes',9,'score',37,'par',36,
+ 'notes','Corrected first hole','course',jsonb_build_object('name',card->>'courseName','teamCourseId',null,'scorecard',card,'holes',card->'holes'),'holeEntries',entries);
+ begin
+   perform public.library_manage_round(player_actor,team_a,r.id,'update',patch);
+   raise exception 'Player edited official round';
+ exception when insufficient_privilege then null; end;
+ begin
+   perform public.library_manage_round(coach_b,team_a,r.id,'delete',null);
+   raise exception 'Other school deleted round';
+ exception when insufficient_privilege then null; end;
+ perform public.library_manage_round(coach_a,team_a,r.id,'update',patch);
+ if not exists(select 1 from public.rounds where id=r.id and score=37 and putts=18 and fairways_possible=8 and gir_possible=8 and notes='Corrected first hole' and library_scorecard=card and season_id=r.season_id and event_id=r.event_id and counts_toward_lineup=r.counts_toward_lineup)
+ then raise exception 'Round corrections or recorded-opportunity totals incorrect'; end if;
+ if (select array_agg(id order by hole_number) from public.round_holes where round_id=r.id) is distinct from ids then raise exception 'Correction replaced original hole IDs'; end if;
+ select jsonb_agg(to_jsonb(h) order by id) into original_holes from public.round_holes h where round_id=r.id;
+ begin
+   perform public.library_manage_round(coach_a,team_a,r.id,'update',jsonb_set(patch,'{holeEntries,8,putts}','-1'));
+   raise exception 'Invalid hole edit accepted';
+ exception when check_violation then null; end;
+ if (select jsonb_agg(to_jsonb(h) order by id) from public.round_holes h where round_id=r.id) is distinct from original_holes then raise exception 'Partial hole correction persisted'; end if;
+ begin
+   perform public.library_manage_round(coach_a,team_a,r.id,'update',jsonb_set(patch,'{holeEntries,0,par}','5'));
+   raise exception 'Historical layout changed';
+ exception when invalid_parameter_value then null; end;
+
+ select count(*) into n_official from public.rounds;
+ dev_payload:=patch||jsonb_build_object('classification','off_season','putts',18,'fairwaysHit',0,'fairwaysPossible',8,'greensInRegulation',0,'girPossible',8,'penalties',0,'threePutts',0);
+ dev_round:=public.offseason_save(player_actor,team_a,player_a,dev_payload);
+ perform public.library_manage_offseason(coach_a,team_a,dev_round,'update',dev_payload||jsonb_build_object('notes','Development correction'));
+ if not exists(select 1 from public.offseason_rounds where id=dev_round and not counts_toward_lineup and payload->>'notes'='Development correction') then raise exception 'Off-season correction failed'; end if;
+ begin
+   perform public.library_manage_offseason(coach_b,team_a,dev_round,'delete',null);
+   raise exception 'Other school deleted development round';
+ exception when insufficient_privilege then null; end;
+ perform public.library_manage_offseason(coach_a,team_a,dev_round,'delete',null);
+ if exists(select 1 from public.offseason_rounds where id=dev_round) or (select count(*) from public.rounds)<>n_official then raise exception 'Development management affected official records'; end if;
+
+ perform public.library_manage_round(coach_a,team_a,r.id,'delete',null);
+ if exists(select 1 from public.round_holes where round_id=r.id) or (select count(*) from public.rounds)<>n_official-1 then raise exception 'Wrong round deletion'; end if;
+ perform public.library_manage_event(coach_a,team_a,ev.id,'delete',null,null);
+ if exists(select 1 from public.events where id=ev.id) or public.course_library_version(r.library_version_id) is null then raise exception 'Event delete affected immutable reference'; end if;
+ select jsonb_build_array((select jsonb_agg(to_jsonb(c) order by id) from public.courses c),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.course_holes h),
+ (select jsonb_agg(to_jsonb(e) order by id) from public.events e where library_version_id is null),
+ (select jsonb_agg(to_jsonb(t) order by id) from public.rounds t where library_version_id is null),
+ (select jsonb_agg(to_jsonb(h) order by h.id) from public.round_holes h join public.rounds t on t.id=h.round_id where t.library_version_id is null)) into legacy_after;
+ if legacy_snapshot is distinct from legacy_after then raise exception 'Management changed legacy records'; end if;
+end $$;
+reset role;
+\echo PASS: event locks, score corrections, atomic rollback, separate development management, precise deletion and legacy preservation
 rollback;
 \echo PASS: immutable version, original event season, atomic round save, legacy bypass prevention, and cross-school isolation
