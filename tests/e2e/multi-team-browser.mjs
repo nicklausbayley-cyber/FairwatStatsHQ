@@ -297,6 +297,7 @@ try {
   await page.getByLabel("Hole 10 GIR",{exact:true}).selectOption("unknown");
   await page.getByRole("button",{name:"Save Library Score Corrections (Local Test)",exact:true}).click();
   await page.getByText("Library round corrected. Original scorecard retained.",{exact:true}).waitFor({state:"visible"});
+  await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:"Correct Library Scores",exact:true}).click();
   assert.equal(await page.getByLabel("Hole 10 score",{exact:true}).inputValue(),"5");
   assert.equal(await page.getByLabel("Hole 10 GIR",{exact:true}).inputValue(),"unknown");

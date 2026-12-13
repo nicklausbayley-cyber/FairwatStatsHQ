@@ -1,5 +1,7 @@
 import "server-only";
-export function offseasonPreviewEnabled(){
+import {productionOffseasonEnabled,productionSchemaReady} from "../course-library/config";
+export function offseasonPreviewEnabled(teamId?:string){
+  if(teamId&&productionOffseasonEnabled(process.env,teamId))return true;
   return process.env.NODE_ENV==="development"&&process.env.VERCEL_ENV!=="production"&&process.env.FSHQ_OFFSEASON_PREVIEW==="1";
 }
 export function offseasonLocalStorageEnabled(){
@@ -9,3 +11,7 @@ export function offseasonLocalStorageEnabled(){
     return url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);
   }catch{return false;}
 }
+
+export function offseasonProductionEnabled(teamId:string){return productionOffseasonEnabled(process.env,teamId);}
+export function offseasonWritesEnabled(teamId:string){return offseasonLocalStorageEnabled()||offseasonProductionEnabled(teamId);}
+export function offseasonReadsEnabled(){return offseasonLocalStorageEnabled()||productionSchemaReady(process.env);}

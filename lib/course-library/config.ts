@@ -7,6 +7,7 @@ export type LibraryEnvironment = {
   GOLFCOURSE_LIBRARY_PRODUCTION?:string; GOLFCOURSE_LIBRARY_PILOT_TEAMS?:string;
   GOLFCOURSE_API_KEY?:string; SUPABASE_SERVICE_ROLE_KEY?:string;
   NEXT_PUBLIC_SUPABASE_URL?:string;
+  FSHQ_LIBRARY_SCHEMA_READY?:string; FSHQ_LIBRARY_RECORDS?:string; FSHQ_LIBRARY_FAVORITES?:string; FSHQ_OFFSEASON_PRODUCTION?:string;
 };
 const has=(v:string|undefined)=>Boolean(v?.trim());
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,8 +20,11 @@ export function disposableDatabase(env:LibraryEnvironment){
     return url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);
   }catch{return false;}
 }
+export function productionSchemaReady(env:LibraryEnvironment){
+  return env.NODE_ENV==="production"&&env.VERCEL_ENV==="production"&&env.FSHQ_LIBRARY_SCHEMA_READY==="1"&&env.GOLFCOURSE_LIBRARY_FIXTURES!=="1";
+}
 export function productionLibraryEnabled(env:LibraryEnvironment,teamId?:string){
-  if(env.NODE_ENV!=="production"||env.VERCEL_ENV!=="production"||env.GOLFCOURSE_LIBRARY_ENABLED!=="1"||
+  if(!productionSchemaReady(env)||env.GOLFCOURSE_LIBRARY_ENABLED!=="1"||
     env.GOLFCOURSE_LIBRARY_PRODUCTION!=="1"||env.GOLFCOURSE_LIBRARY_STORAGE!=="1"||
     env.GOLFCOURSE_LIBRARY_REUSE_APPROVED!=="1"||env.GOLFCOURSE_LIBRARY_FIXTURES==="1"||
     !has(env.GOLFCOURSE_API_KEY)||!has(env.SUPABASE_SERVICE_ROLE_KEY)||!teamId||!uuid.test(teamId))return false;
@@ -40,4 +44,11 @@ export function storageEnabled(env:LibraryEnvironment,teamId?:string){
   // Hosted shared storage is only permitted from the explicit production pilot.
   if(!disposableDatabase(env))return false;
   return fixtureMode(env)||env.GOLFCOURSE_LIBRARY_REUSE_APPROVED==="1";
+}
+
+export function productionRecordsEnabled(env:LibraryEnvironment,teamId?:string){
+  return productionLibraryEnabled(env,teamId)&&env.FSHQ_LIBRARY_RECORDS==="1"&&env.FSHQ_LIBRARY_FAVORITES==="1";
+}
+export function productionOffseasonEnabled(env:LibraryEnvironment,teamId?:string){
+  return productionRecordsEnabled(env,teamId)&&env.FSHQ_OFFSEASON_PRODUCTION==="1";
 }
