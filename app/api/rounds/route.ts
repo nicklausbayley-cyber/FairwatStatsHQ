@@ -25,6 +25,7 @@ type HoleEntryInput = {
 
 type SubmitRoundInput = {
   teamId: string;
+  classification?: string;
   playerId: string;
   eventId: string | null;
   courseId?: string | null;
@@ -216,6 +217,10 @@ export async function POST(request: Request) {
     input = (await request.json()) as SubmitRoundInput;
   } catch {
     return jsonResult("Could not read score submission.");
+  }
+
+  if (input.classification !== undefined && input.classification !== "in_season") {
+    return jsonResult("Off-season rounds must use the separate development submission path.", 400);
   }
 
   if (isMissingText(input.playerId)) {

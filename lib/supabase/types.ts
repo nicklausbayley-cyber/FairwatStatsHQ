@@ -11,6 +11,12 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      offseason_rounds: {
+        Row: { id:string;team_id:string;player_id:string;submitted_by:string|null;played_on:string;holes:number;score:number;par:number|null;classification:string;counts_toward_lineup:boolean;payload:Json;created_at:string };
+        Insert: {id?:string;team_id:string;player_id:string;submitted_by?:string|null;played_on:string;holes:number;score:number;par?:number|null;payload:Json;created_at?:string};
+        Update: never;
+        Relationships: [];
+      };
       teams: {
         Row: {
           id: string;
@@ -470,6 +476,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      offseason_save: { Args:{p_actor:string;p_team:string;p_player:string;p_payload:Json}; Returns:string };
       course_library_search: { Args: {p_provider:string;p_query:string}; Returns:Json };
       course_library_detail: { Args: {p_provider:string;p_course_id:string}; Returns:Json };
       course_library_save: { Args: {p_provider:string;p_course_id:string;p_hash:string;p_search:string;p_payload:Json}; Returns:string };

@@ -20,7 +20,8 @@
     "shot-tendencies.test.ts",
     "course-library.test.ts",
     "course-drafts.test.ts",
-    "course-storage.test.ts"
+    "course-storage.test.ts",
+    "offseason.test.ts"
   ],
   "exclude": [
     "../node_modules",
