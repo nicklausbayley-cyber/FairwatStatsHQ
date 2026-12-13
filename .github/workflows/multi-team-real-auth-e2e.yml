@@ -8,6 +8,7 @@ on:
       - 'lib/**'
       - 'database/schema.sql'
       - 'database/candidates/course-library-storage.sql'
+      - 'database/candidates/offseason-development.sql'
       - 'database/tests/course-library/**'
       - 'database/migrations/add-staff-team-access.sql'
       - 'database/migrations/20261110_revoke_staff_team_access.sql'
@@ -30,6 +31,8 @@ jobs:
       GOLFCOURSE_LIBRARY_FIXTURES: '1'
       GOLFCOURSE_LIBRARY_STORAGE: '1'
       GOLFCOURSE_LIBRARY_MAX_CALLS: '0'
+      FSHQ_OFFSEASON_PREVIEW: '1'
+      FSHQ_OFFSEASON_LOCAL_STORAGE: '1'
       PLATFORM_ADMIN_EMAILS: ci-platform-owner@example.invalid # local fixture, not a real account
     steps:
       - name: Check out untrusted-free candidate branch
@@ -95,6 +98,9 @@ jobs:
         run: |
           psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/candidates/course-library-storage.sql
           psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/tests/course-library/assertions.sql
+
+      - name: Create isolated off-season table after membership migration
+        run: psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/candidates/offseason-development.sql
 
       - name: Start Next.js against localhost Supabase
         shell: bash
