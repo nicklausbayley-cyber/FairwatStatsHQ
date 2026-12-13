@@ -82,6 +82,9 @@ for(const player of players) {
     gir:false,gir_miss_direction:player.first_name==="Bradley"?"short":player.first_name==="Gemma"?"long":"right",penalty:0
   }))),"Insert synthetic directional hole records");
 }
+// Existing manually configured course, independent of the provider.
+const manualCourse=await required(admin.from("courses").insert({team_id:teams.boys,name:"CI Existing Manual Course",location:"Example City"}).select("id").single(),"Seed existing course");
+await required(admin.from("course_holes").insert(Array.from({length:9},(_,i)=>({course_id:manualCourse.id,hole_number:i+1,par:i===0?3:4,handicap:i+1,yardage:280+i}))),"Seed existing course holes");
 // Platform-owner identity is independent of a team's profile. The address is a
 // fixture-only .invalid address configured as PLATFORM_ADMIN_EMAILS in CI.
 const platformEmail="ci-platform-owner@example.invalid";

@@ -81,7 +81,7 @@ function validateHoles(holes: HoleFormRow[]) {
   return null;
 }
 
-export function CourseManager({ courses }: { courses: CourseSummary[] }) {
+export function CourseManager({ courses, libraryEnabled=false }: { courses: CourseSummary[]; libraryEnabled?:boolean }) {
   const router = useRouter();
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id ?? "");
   const selectedCourse = useMemo(
@@ -234,8 +234,8 @@ export function CourseManager({ courses }: { courses: CourseSummary[] }) {
     <section className="space-y-6">
       <PageHeader
         eyebrow="Course Setup"
-        title="My Team’s Courses — manual setup"
-        description="Your existing configured courses, with hole-by-hole par, handicap and yardage. Manual course setup remains available."
+        title={libraryEnabled?"My Team’s Courses — manual setup":"Courses"}
+        description={libraryEnabled?"Your existing configured courses, with hole-by-hole par, handicap and yardage. Manual course setup remains available.":"Build course records with hole-by-hole par, handicap, and yardage for score entry."}
         meta={<Badge>{courses.length} courses</Badge>}
       />
 

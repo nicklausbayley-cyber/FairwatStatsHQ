@@ -25,6 +25,25 @@ begin
  has_function_privilege('authenticated','public.library_save_round(uuid,uuid,uuid,uuid,jsonb,jsonb)','EXECUTE') or
  has_function_privilege('anon','public.course_library_version(uuid)','EXECUTE') then raise exception 'Unexpected direct RPC grant'; end if;
 end $$;
+-- Legacy courses and attached historical records, independent of the shared provider.
+grant select on public.courses,public.course_holes to service_role;
+insert into public.courses(id,team_id,name,location) values
+ ('aaaaaaaa-1111-4111-8111-111111111111','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Fictional Records','Example City'),
+ ('bbbbbbbb-1111-4111-8111-111111111111','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','Fictional Records','Other City');
+insert into public.course_holes(course_id,hole_number,par,handicap,yardage)
+ select 'aaaaaaaa-1111-4111-8111-111111111111'::uuid,i,case when i=1 then 3 else 4 end,i,280+i from generate_series(1,9) i;
+insert into public.events(id,team_id,season_id,name,event_type,event_date,course_id,course_name,hole_selection) values
+ ('88888888-8888-4888-8888-888888888888','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','55555555-5555-4555-8555-555555555555','Original Match','match','2026-04-15','aaaaaaaa-1111-4111-8111-111111111111','Fictional Records','front_9');
+insert into public.rounds(id,team_id,season_id,event_id,player_id,played_on,holes,score,par) values
+ ('99999999-9999-4999-8999-999999999999','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','55555555-5555-4555-8555-555555555555','88888888-8888-4888-8888-888888888888','44444444-4444-4444-8444-444444444444','2026-04-15',9,36,35);
+insert into public.round_holes(team_id,round_id,player_id,event_id,course_id,hole_number,par,handicap,score)
+ select 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,'99999999-9999-4999-8999-999999999999'::uuid,'44444444-4444-4444-8444-444444444444'::uuid,'88888888-8888-4888-8888-888888888888'::uuid,course_id,hole_number,par,handicap,4
+ from public.course_holes where course_id='aaaaaaaa-1111-4111-8111-111111111111';
+do $ begin
+ if has_table_privilege('authenticated','public.team_course_library','SELECT,INSERT,UPDATE,DELETE') or
+ has_function_privilege('authenticated','public.team_library_change(uuid,uuid,text,text,text,uuid)','EXECUTE') or
+ has_function_privilege('anon','public.team_library_list(uuid,uuid,text)','EXECUTE') then raise exception 'Unexpected direct favorite access'; end if;
+end $;
 set local role service_role;
 do $$
 declare
@@ -78,7 +97,58 @@ begin
  -- Independent round uses the currently active season, not the historic event.
  perform public.library_save_round(actor_a,team_a,player_a,null,card,payload);
  if not exists(select 1 from public.rounds where season_id=new_season and event_id is null and library_scorecard=card) then raise exception 'Independent round season incorrect'; end if;
-end $$;
+end $;
+do $
+declare
+ team_a uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; team_b uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+ coach_a uuid:='11111111-1111-4111-8111-111111111111'; actor_a uuid:='22222222-2222-4222-8222-222222222222'; coach_b uuid:='33333333-3333-4333-8333-333333333333';
+ manual_a uuid:='aaaaaaaa-1111-4111-8111-111111111111'; manual_b uuid:='bbbbbbbb-1111-4111-8111-111111111111';
+ snapshot jsonb; final_snapshot jsonb; saved_version uuid; updated_version uuid; ref jsonb;
+begin
+ select jsonb_build_array((select jsonb_agg(to_jsonb(c) order by id) from public.courses c),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.course_holes h),
+ (select jsonb_agg(to_jsonb(e) order by id) from public.events e),
+ (select jsonb_agg(to_jsonb(r) order by id) from public.rounds r),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.round_holes h)) into snapshot;
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','save',null);
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','save',null);
+ if jsonb_array_length(public.team_library_list(coach_a,team_a,'fixture'))<>1 then raise exception 'Duplicate favorites'; end if;
+ if public.team_library_list(coach_b,team_b,'fixture')<>'[]'::jsonb then raise exception 'Cross-team favorite leak'; end if;
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','link',manual_a);
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','save',null);
+ if public.team_library_list(actor_a,team_a,'fixture')->0->>'linkedCourseId' is distinct from manual_a::text then raise exception 'Link lost or player view unavailable'; end if;
+ begin
+   perform public.team_library_change(coach_a,team_a,'fixture','record01','link',manual_b);
+   raise exception 'Cross-team manual course link accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+   perform public.team_library_change(actor_a,team_a,'fixture','record01','remove',null);
+   raise exception 'Player removed favorite';
+ exception when insufficient_privilege then null; end;
+ begin
+   perform public.team_library_list(coach_b,team_a,'fixture');
+   raise exception 'Unassigned staff read favorites';
+ exception when insufficient_privilege then null; end;
+ perform public.team_library_change(coach_b,team_b,'fixture','record01','save',null);
+ perform public.team_library_change(coach_b,team_b,'fixture','record01','link',manual_b);
+ if (select count(*) from public.team_course_library where provider_course_id='record01')<>2 then raise exception 'Schools cannot independently save same course'; end if;
+ ref:=public.course_library_detail('fixture','record01');
+ saved_version:=(ref->>'versionId')::uuid;
+ updated_version:=public.course_library_save('fixture','record01',repeat('f',64),'fictionalrecords',jsonb_set(ref-'versionId','{tees,0,name}','"Gold"'));
+ if saved_version=updated_version or public.team_library_list(coach_a,team_a,'fixture')->0->'course'->>'versionId' is distinct from updated_version::text then raise exception 'Latest version not available through favorite'; end if;
+ if public.course_library_version(saved_version)->'tees'->0->>'name' is distinct from 'Blue' then raise exception 'Reference history changed'; end if;
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','link',null);
+ if public.team_library_list(coach_a,team_a,'fixture')->0->>'linkedCourseId' is not null then raise exception 'Unlink failed'; end if;
+ perform public.team_library_change(coach_a,team_a,'fixture','record01','remove',null);
+ if public.team_library_list(coach_a,team_a,'fixture')<>'[]'::jsonb or jsonb_array_length(public.team_library_list(coach_b,team_b,'fixture'))<>1 or public.course_library_detail('fixture','record01') is null then raise exception 'Remove affected another team or shared reference'; end if;
+ select jsonb_build_array((select jsonb_agg(to_jsonb(c) order by id) from public.courses c),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.course_holes h),
+ (select jsonb_agg(to_jsonb(e) order by id) from public.events e),
+ (select jsonb_agg(to_jsonb(r) order by id) from public.rounds r),
+ (select jsonb_agg(to_jsonb(h) order by id) from public.round_holes h)) into final_snapshot;
+ if snapshot is distinct from final_snapshot then raise exception 'Existing course, event or score records changed'; end if;
+end $;
+\echo PASS: saved references and links preserve all original course, hole, event, round and round-hole records
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);

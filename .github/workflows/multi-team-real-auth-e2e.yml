@@ -9,6 +9,7 @@ on:
       - 'database/schema.sql'
       - 'database/candidates/course-library-storage.sql'
       - 'database/candidates/library-event-round-storage.sql'
+      - 'database/candidates/team-course-library.sql'
       - 'database/candidates/offseason-development.sql'
       - 'database/tests/course-library/**'
       - 'database/migrations/add-staff-team-access.sql'
@@ -35,6 +36,7 @@ jobs:
       FSHQ_OFFSEASON_PREVIEW: '1'
       FSHQ_OFFSEASON_LOCAL_STORAGE: '1'
       FSHQ_LIBRARY_LOCAL_WRITES: '1'
+      FSHQ_LIBRARY_FAVORITES: '1'
       PLATFORM_ADMIN_EMAILS: ci-platform-owner@example.invalid # local fixture, not a real account
     steps:
       - name: Check out untrusted-free candidate branch
@@ -103,6 +105,9 @@ jobs:
 
       - name: Apply candidate saved library references locally
         run: psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/candidates/library-event-round-storage.sql
+
+      - name: Apply team-specific library shortcuts locally
+        run: psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/candidates/team-course-library.sql
 
       - name: Create isolated off-season table after membership migration
         run: psql "$CI_LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f database/candidates/offseason-development.sql

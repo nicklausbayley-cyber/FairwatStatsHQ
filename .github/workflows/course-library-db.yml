@@ -4,6 +4,7 @@ on:
     paths:
       - 'database/candidates/course-library-storage.sql'
       - 'database/candidates/library-event-round-storage.sql'
+      - 'database/candidates/team-course-library.sql'
       - 'database/schema.sql'
       - 'database/migrations/add-staff-team-access.sql'
       - 'database/tests/course-library/**'
@@ -52,6 +53,6 @@ jobs:
       - name: Verify atomic official event and round persistence
         run: |
           set -euo pipefail
-          for file in database/tests/course-library/records-prepare.sql database/schema.sql database/migrations/add-staff-team-access.sql database/candidates/library-event-round-storage.sql database/tests/course-library/records.sql; do
+          for file in database/tests/course-library/records-prepare.sql database/schema.sql database/migrations/add-staff-team-access.sql database/candidates/library-event-round-storage.sql database/candidates/team-course-library.sql database/tests/course-library/records.sql; do
             sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_course_ci < "$file"
           done

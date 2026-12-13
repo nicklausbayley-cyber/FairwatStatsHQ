@@ -15,6 +15,7 @@ on:
       - 'tests/course-drafts.test.ts'
       - 'tests/course-storage.test.ts'
       - 'tests/course-library-config.test.ts'
+      - 'tests/course-favorites.test.ts'
       - 'lib/offseason/**'
       - 'tests/offseason.test.ts'
       - 'components/offseason/**'

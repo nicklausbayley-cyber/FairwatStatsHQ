@@ -139,7 +139,7 @@ export default async function CoursesPage() {
       {courseLibraryEnabled(currentTeam.team.id) ? <Link href="/course-library" className="inline-flex rounded-md border border-green-700 bg-white px-4 py-2 text-sm font-semibold text-green-800 hover:bg-green-50">{courseLibraryProductionEnabled(currentTeam.team.id)?"Explore Universal Course Library":"Explore Universal Course Library (preview)"}</Link> : null}
       {courseLibraryEnabled(currentTeam.team.id) && !courseLibraryProductionEnabled(currentTeam.team.id) ? <CourseDraftList /> : null}
       {teamFavoritesEnabled(currentTeam.team.id)?<TeamLibraryList rows={favorites.rows} error={favorites.error} manualCourses={coursesData.courses.map(c=>({id:c.id,name:c.name}))} teamId={currentTeam.team.id}/>:null}
-      <CourseManager courses={coursesData.courses} />
+      <CourseManager courses={coursesData.courses} libraryEnabled={teamFavoritesEnabled(currentTeam.team.id)} />
     </section>
   );
 }
