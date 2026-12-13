@@ -166,6 +166,8 @@ export type Database = {
       };
       events: {
         Row: {
+          library_version_id: string | null;
+          library_scorecard: Json | null;
           id: string;
           team_id: string;
           season_id: string | null;
@@ -184,6 +186,8 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id: string;
           season_id?: string | null;
@@ -202,6 +206,8 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id?: string;
           season_id?: string | null;
@@ -277,6 +283,8 @@ export type Database = {
       };
       rounds: {
         Row: {
+          library_version_id: string | null;
+          library_scorecard: Json | null;
           id: string;
           team_id: string;
           season_id: string | null;
@@ -299,6 +307,8 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id: string;
           season_id?: string | null;
@@ -321,6 +331,8 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          library_version_id?: string | null;
+          library_scorecard?: Json | null;
           id?: string;
           team_id?: string;
           season_id?: string | null;
@@ -476,6 +488,9 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      course_library_version: {Args:{p_version:string};Returns:Json};
+      library_create_event: {Args:{p_actor:string;p_team:string;p_name:string;p_type:Database['public']['Enums']['event_type'];p_date:string;p_card:Json};Returns:string};
+      library_save_round: {Args:{p_actor:string;p_team:string;p_player:string;p_event:string|null;p_card:Json;p_payload:Json};Returns:string};
       offseason_save: { Args:{p_actor:string;p_team:string;p_player:string;p_payload:Json}; Returns:string };
       course_library_search: { Args: {p_provider:string;p_query:string}; Returns:Json };
       course_library_detail: { Args: {p_provider:string;p_course_id:string}; Returns:Json };

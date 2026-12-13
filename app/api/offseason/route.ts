@@ -6,8 +6,8 @@ import type { Json } from "../../../lib/supabase/types";
 import { offseasonLocalStorageEnabled } from "../../../lib/offseason/server";
 import { normalizeDevelopmentRound, uuid, type DevelopmentCourse } from "../../../lib/offseason/model";
 import { courseLibraryFixturesEnabled, courseLibraryStorageEnabled } from "../../../lib/course-library/server";
-import { createCourseLibraryStore } from "../../../lib/course-library/storage-server";
-import { isProviderCourseId, selectScorecard, type HoleSelection } from "../../../lib/course-library/model";
+import { resolveStoredFixtureCard } from "../../../lib/course-library/persistence";
+import { isProviderCourseId } from "../../../lib/course-library/model";
 
 export const dynamic="force-dynamic";
 const reply=(message:string,status:number,success=false)=>NextResponse.json({success,message},{status,headers:{"Cache-Control":"private, no-store"}});
@@ -33,10 +33,7 @@ export async function POST(request:Request){
     if(body.library!=null){
       const lib=body.library;
       if(!obj(lib)||!courseLibraryFixturesEnabled()||!courseLibraryStorageEnabled()||!isProviderCourseId(lib.providerCourseId)||!uuid(lib.versionId)||typeof lib.teeKey!=="string"||!["front_9","back_9","full_18"].includes(String(lib.selection))||raw.courseId) return reply("A verified stored fictional course version is required.",400);
-      const detail=await createCourseLibraryStore().detail("fixture",lib.providerCourseId);
-      if(!detail||detail.versionId!==lib.versionId)return reply("Course reference changed. Select the scorecard again.",409);
-      const card=selectScorecard(detail,lib.teeKey,lib.selection as HoleSelection);
-      if(!card)return reply("Invalid rated tee or hole selection.",400);
+      const card=await resolveStoredFixtureCard(lib);
       course={name:card.courseName,teamCourseId:null,scorecard:card,holes:card.holes};
     }else if(raw.courseId!=null&&raw.courseId!==""){
       if(!uuid(raw.courseId))return reply("Invalid team course.",400);
