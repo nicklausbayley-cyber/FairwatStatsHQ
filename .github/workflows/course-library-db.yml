@@ -8,6 +8,7 @@ on:
       - 'database/candidates/library-record-management.sql'
       - 'database/candidates/offseason-development.sql'
       - 'database/schema.sql'
+      - 'database/release/**'
       - 'database/migrations/add-staff-team-access.sql'
       - 'database/tests/course-library/**'
       - '.github/workflows/course-library-db.yml'
@@ -58,3 +59,17 @@ jobs:
           for file in database/tests/course-library/records-prepare.sql database/schema.sql database/migrations/add-staff-team-access.sql database/candidates/library-event-round-storage.sql database/candidates/team-course-library.sql database/candidates/offseason-development.sql database/candidates/library-record-management.sql database/tests/course-library/records.sql; do
             sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_course_ci < "$file"
           done
+
+      - name: Rehearse the exact release bundle on pre-existing records
+        run: |
+          set -euo pipefail
+          sudo -u postgres createdb fshq_release_ci
+          for file in database/tests/course-library/records-prepare.sql database/schema.sql database/migrations/add-staff-team-access.sql database/tests/course-library/release-seed.sql; do
+            sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci < "$file"
+          done
+          sudo -u postgres psql -Atq -v ON_ERROR_STOP=1 -d fshq_release_ci < database/tests/course-library/legacy-fingerprint.sql > "$RUNNER_TEMP/before-release"
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci < database/release/course-library.sql
+          sudo -u postgres psql -Atq -v ON_ERROR_STOP=1 -d fshq_release_ci < database/tests/course-library/legacy-fingerprint.sql > "$RUNNER_TEMP/after-release"
+          cmp "$RUNNER_TEMP/before-release" "$RUNNER_TEMP/after-release"
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -d fshq_release_ci < database/tests/course-library/release-assertions.sql
+          echo "PASS: exact release bundle preserves all pre-existing course and score records"
