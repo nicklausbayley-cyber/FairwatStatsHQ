@@ -102,6 +102,18 @@ try {
   await page.getByText("Library event saved in the local test database.",{exact:true}).waitFor({state:"visible"});
   await page.getByText("CI fictional library event",{exact:true}).waitFor({state:"visible"});
   console.log("PASS: coach saved an actual event with a fictional immutable rated scorecard");
+  await page.goto(root+"/enter-score",{waitUntil:"domcontentloaded"});
+  const coachPlayer=page.getByRole("combobox",{name:"Player",exact:true});
+  await coachPlayer.selectOption(fixture.players.Bradley);
+  const coachEvent=page.getByRole("combobox",{name:"Event (optional)",exact:true});
+  await coachEvent.selectOption({label:"CI fictional library event (2027-04-15)"});
+  await page.getByLabel("Hole 10 score",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await coachPlayer.inputValue(),fixture.players.Bradley,"Event selection retains the coach's chosen player");
+  await coachEvent.selectOption({label:"CI Bradley Match (2026-04-20)"});
+  await page.getByLabel("Hole 1 score",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await coachPlayer.inputValue(),fixture.players.Bradley);
+  await page.goto(root+"/events",{waitUntil:"domcontentloaded"});
+  console.log("PASS: unified event selector retains coach player selection and switches original layouts");
   const selector=page.getByRole("combobox",{name:"Active golf team"});
   await selector.waitFor({state:"visible"});
   assert.equal(await selector.inputValue(),fixture.teams.boys,
@@ -226,9 +238,21 @@ try {
   await page.waitForURL(url=>url.pathname==="/login",{timeout:45000});
   await login("boysPlayer");
   await page.goto(root+"/enter-score",{waitUntil:"domcontentloaded"});
-  const savedSelector=page.getByRole("combobox",{name:"Saved library event (local test)"});
+  const savedSelector=page.getByRole("combobox",{name:"Event (optional)",exact:true});
+  assert.equal(await savedSelector.count(),1,"Exactly one event selector");
+  assert.equal(await page.getByRole("combobox",{name:/Saved library event|Scheduled Event/}).count(),0,"No separate library event selector");
+  assert.ok((await savedSelector.innerText()).includes("CI Bradley Match (2026-04-20)"),"Traditional and rated events share the same list");
+  await savedSelector.selectOption({label:"CI fictional library event (2027-04-15)"});
+  await page.getByLabel("Hole 10 score",{exact:true}).fill("7");
+  await savedSelector.selectOption({label:"CI Bradley Match (2026-04-20)"});
+  await page.getByLabel("Hole 1 score",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await page.getByLabel("Hole 10 score",{exact:true}).count(),0,"Legacy event uses its original layout");
+  await savedSelector.selectOption("");
+  assert.equal(await savedSelector.inputValue(),"");
+
   await savedSelector.selectOption({label:"CI fictional library event (2027-04-15)"});
   await page.getByText("Saved library event · CI fictional library event",{exact:true}).waitFor({state:"visible"});
+  assert.equal(await page.getByLabel("Hole 10 score",{exact:true}).inputValue(),"","Switching events clears the previous scores");
   assert.equal(await page.getByRole("combobox",{name:"Round classification"}).isDisabled(),true);
   assert.equal(await page.getByLabel("Hole 1 score",{exact:true}).count(),0);
   for(let n=10;n<=18;n++)await page.getByLabel("Hole "+n+" score",{exact:true}).fill("4");
