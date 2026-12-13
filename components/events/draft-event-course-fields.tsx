@@ -23,7 +23,7 @@ export function DraftEventCourseFields({ courses, value, onChange }: {
     <p className="text-xs text-slate-600">Staged course and tee selections use no additional API requests. This draft cannot save an event or player score.</p>
     <label className="block space-y-1">
       <span className="text-sm font-semibold">Course source</span>
-      <select className={inputClassName} value={value.courseKey} onChange={e => onChange(chooseDraftCourse(courses,e.target.value))}>
+      <select aria-label="Course source" className={inputClassName} value={value.courseKey} onChange={e => onChange(chooseDraftCourse(courses,e.target.value))}>
         <option value="">Use existing team course / manual entry</option>
         {courses.map(c => <option key={draftCourseKey(c)} value={draftCourseKey(c)}>{c.courseName} — {c.location.city ?? "Unknown location"}, {c.location.state ?? "—"}</option>)}
         {value.courseKey && !selected ? <option value={value.courseKey}>Course no longer staged — choose again</option> : null}
@@ -32,7 +32,7 @@ export function DraftEventCourseFields({ courses, value, onChange }: {
     {selected ? <div className="grid gap-3 sm:grid-cols-2">
       <label className="space-y-1">
         <span className="text-sm font-semibold">Rated tees</span>
-        <select required className={inputClassName} value={value.teeKey} onChange={e => onChange(chooseDraftTee(courses,value,e.target.value))}>
+        <select aria-label="Rated tees" required className={inputClassName} value={value.teeKey} onChange={e => onChange(chooseDraftTee(courses,value,e.target.value))}>
           <option value="">Choose tees</option>
           {(["male","female"] as const).map(category => <optgroup key={category} label={category === "male" ? "Men's ratings" : "Women's ratings"}>
             {selected.tees.filter(t => t.category === category).map(t => <option key={t.key} value={t.key} disabled={!allowedSelections(t).length}>{t.name} — {t.holes.length} holes{t.issues.length ? " (verify data)" : ""}</option>)}
@@ -41,7 +41,7 @@ export function DraftEventCourseFields({ courses, value, onChange }: {
       </label>
       <label className="space-y-1">
         <span className="text-sm font-semibold">Holes played</span>
-        <select required className={inputClassName} value={value.selection} disabled={!options.length || options.length === 1} onChange={e => onChange({...value,selection:e.target.value as EventHoleSelection | ""})}>
+        <select aria-label="Holes played" required className={inputClassName} value={value.selection} disabled={!options.length || options.length === 1} onChange={e => onChange({...value,selection:e.target.value as EventHoleSelection | ""})}>
           {options.length !== 1 ? <option value="">Choose holes</option> : null}
           {options.map(option => <option key={option} value={option}>{eventHoleSelectionLabel(option, tee?.holes.length === 9)}</option>)}
         </select>

@@ -207,6 +207,7 @@ export function AddEventForm({
             <label className="space-y-2">
               <span className="text-sm font-semibold text-slate-700">Event type</span>
               <select
+                aria-label="Event type"
                 value={form.eventType}
                 onChange={(event) =>
                   updateField("eventType", event.target.value as FormState["eventType"])
