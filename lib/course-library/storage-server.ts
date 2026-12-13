@@ -5,7 +5,7 @@ import { CourseProviderError } from "./provider";
 import { courseContentHash, courseSearchText, type LibraryStore, type StoredDetail } from "./storage";
 import type { CourseSummary } from "./model";
 
-const unavailable=()=>new CourseProviderError(503,"Shared course storage is unavailable. No live lookup was attempted. Contact your administrator.");
+const unavailable=()=>new CourseProviderError(503,"Shared course storage is unavailable. Contact your administrator before retrying.");
 // Called only after getCurrentTeam has authorized the request. No arbitrary
 // table names, user-supplied SQL, team data or service credentials in responses.
 export function createCourseLibraryStore():LibraryStore {

@@ -108,6 +108,16 @@ try {
   await page.waitForURL(url=>url.pathname==="/courses");
   await page.getByText("No courses staged.",{exact:false}).waitFor({state:"visible"});
   console.log("PASS: changing teams cleared the temporary course library");
+  await page.getByRole("link",{name:"Find a course",exact:true}).click();
+  await page.waitForURL(url=>url.pathname==="/course-library");
+  await page.getByLabel("Search course or club name").fill("Fairway Demo");
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await page.getByText("Found in the shared library · no live provider request.",{exact:true}).waitFor({state:"visible"});
+  await page.getByRole("button",{name:/Fairway Demo Championship/}).filter({hasText:"Example City"}).click();
+  await page.getByRole("button",{name:"Add to working library (preview)",exact:true}).waitFor({state:"visible"});
+  await page.getByRole("button",{name:"Search for more courses with this name",exact:true}).click();
+  await page.getByRole("button",{name:/Fairway Demo Championship/}).filter({hasText:"Other City"}).waitFor({state:"visible"});
+  console.log("PASS: another team reused shared reference data and can discover other same-name courses");
   await assertRoster("CI Girls Varsity Golf","Gemma","Bradley");
   assert.equal(await page.getByRole("combobox",{name:"Active golf team"}).inputValue(),
     fixture.teams.girls);

@@ -57,7 +57,7 @@ export async function lookupWithStorage(
     if(remote.type!=="search")throw new CourseProviderError(502,"Unexpected course search result.");
     // A local name match is not proof that no other similarly named course exists.
     const unique=new Map<string,CourseSummary>();
-    for(const c of [...local,...remote.courses])if(c.provider===provider)unique.set(c.providerCourseId,c);
+    for(const c of [...remote.courses,...local])if(c.provider===provider&&!unique.has(c.providerCourseId))unique.set(c.providerCourseId,c);
     return {type:"search",courses:[...unique.values()].slice(0,25),source:provider==="fixture"?"fixture":"provider"};
   }
   const local=await store.detail(provider,request.id);
