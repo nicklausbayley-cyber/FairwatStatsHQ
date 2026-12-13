@@ -21,10 +21,12 @@ export async function POST(request:Request){
   const {supabase,team,user,role,profile}=current.data;
   let body:unknown;
   try{body=await request.json();}catch{return reply("Invalid score submission.",400);}
-  if(!obj(body)||!obj(body.round)||!uuid(body.round.playerId))return reply("Invalid score submission.",400);
+  if(!obj(body)||!obj(body.round))return reply("Invalid score submission.",400);
   const raw=body.round;
+  const playerId=raw.playerId;
+  if(!uuid(playerId))return reply("Invalid score submission.",400);
   if(raw.teamId!==team.id)return reply("The selected team has changed.",409);
-  const {data:player,error:playerError}=await supabase.from("players").select("id,profile_id,status").eq("team_id",team.id).eq("id",raw.playerId).maybeSingle();
+  const {data:player,error:playerError}=await supabase.from("players").select("id,profile_id,status").eq("team_id",team.id).eq("id",playerId).maybeSingle();
   if(playerError||!player||player.status!=="active"||(!isTeamStaff(role)&&player.profile_id!==profile.id))return reply("Player not available for this team/account.",403);
   let course:DevelopmentCourse={name:null,teamCourseId:null,scorecard:null,holes:[]};
   try{
