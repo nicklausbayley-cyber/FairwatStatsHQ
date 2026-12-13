@@ -7,8 +7,8 @@ import { eventHoleSelectionLabel, type EventHoleSelection } from "../../lib/even
 import type { CourseDetail } from "../../lib/course-library/model";
 import { inputClassName } from "../ui/primitives";
 
-export function DraftEventCourseFields({ courses, value, onChange, localWrites=false }: {
-  localWrites?:boolean;
+export function DraftEventCourseFields({ courses, value, onChange, localWrites=false,productionWrites=false }: {
+  productionWrites?"Select a saved course and its rated tees. Use manual entry for your existing courses.":localWrites?:boolean;productionWrites?:boolean;
   courses: CourseDetail[]; value: DraftChoice; onChange: (value: DraftChoice) => void;
 }) {
   const selected = courses.find(c => draftCourseKey(c) === value.courseKey);
@@ -58,7 +58,7 @@ export function DraftEventCourseFields({ courses, value, onChange, localWrites=f
         <thead><tr>{["Hole","Par","Yardage","Handicap"].map(h => <th key={h} scope="col" className="px-2 py-1">{h}</th>)}</tr></thead>
         <tbody>{card.holes.map(h => <tr key={h.holeNumber} className="border-t border-slate-100"><td className="px-2 py-1">{h.holeNumber}</td><td className="px-2 py-1">{h.par}</td><td className="px-2 py-1">{number(h.yardage)}</td><td className="px-2 py-1">{number(h.handicap)}</td></tr>)}</tbody>
       </table></div>
-      <p className="text-xs text-slate-500">Scorecard preview for this exact tee and hole selection. Verify against the actual course before future import.</p>
+      <p className="text-xs text-slate-500">Scorecard for this exact tee and hole selection. Verify against the actual course before saving.</p>
     </div> : null}
   </div>;
 }

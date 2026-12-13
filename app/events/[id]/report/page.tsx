@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {libraryLocalWritesEnabled} from "../../../../lib/course-library/persistence";
+import {librarySchemaReady} from "../../../../lib/course-library/persistence";
 import type {CourseScorecard} from "../../../../lib/course-library/model";
 import {HistoricalScorecard} from "../../../../components/courses/historical-scorecard";
 import { eventHoleSelectionLabel } from "../../../../lib/events/hole-selection";
@@ -172,7 +172,7 @@ export default async function EventReportPage({
   }
 
   let savedCard:CourseScorecard|null=null;
-  if(libraryLocalWritesEnabled()){
+  if(librarySchemaReady()){
     const {data}=await currentTeam.supabase.from("events").select("library_scorecard").eq("team_id",currentTeam.team.id).eq("id",id).maybeSingle();
     savedCard=data?.library_scorecard as unknown as CourseScorecard|null??null;
   }

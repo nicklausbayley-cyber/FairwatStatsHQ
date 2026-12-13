@@ -28,7 +28,7 @@ const selectionLabel = (selection: HoleSelection, count: number) =>
   selection === "full_18" ? "Full 18" : selection === "back_9" ? "Back 9" : count === 9 ? "All 9" : "Front 9";
 const show = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
 
-export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard,savedCourses=[],favoriteTeamId}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void; savedCourses?:TeamLibraryCourse[];favoriteTeamId?:string}) {
+export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, onUseScorecard,savedCourses=[],favoriteTeamId,productionMode=false}: {fixtureMode?: boolean; storageMode?: boolean; onUseScorecard?: (card: CourseScorecard) => void; savedCourses?:TeamLibraryCourse[];favoriteTeamId?:string;productionMode?:boolean}) {
   const drafts = useCourseDrafts();
   const [hydrated,setHydrated]=useState(false);
   useEffect(()=>setHydrated(true),[]);
@@ -165,7 +165,7 @@ export function CourseLibraryBrowser({fixtureMode = false, storageMode = false, 
                 </tr>)}</tbody>
               </table>
             </div>
-            {onUseScorecard ? <button type="button" className={primaryButtonClassName} onClick={()=>onUseScorecard(structuredClone(scorecard))}>Use this scorecard (preview)</button> : null}
+            {onUseScorecard ? <button type="button" className={primaryButtonClassName} onClick={()=>onUseScorecard(structuredClone(scorecard))}>{productionMode?"Use this scorecard":"Use this scorecard (preview)"}</button> : null}
             <p className="text-xs text-slate-500">Missing provider values are shown as —, not estimated. Preview only; no team course or score has been saved.</p>
           </> : null}
         </>}

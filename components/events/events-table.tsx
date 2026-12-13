@@ -27,6 +27,7 @@ type EventsTableProps = {
   courses: EventCourseOption[];
   previewReadOnly?: boolean;
   libraryLocalWrites?:boolean;
+  libraryProductionWrites?:boolean;
   teamId?:string;
   savedLibraryCourses?:TeamLibraryCourse[];
 };
@@ -145,7 +146,7 @@ async function eventRequest(method: "PATCH" | "DELETE", body: unknown) {
   return result;
 }
 
-export function EventsTable({ events, courses, previewReadOnly = false,libraryLocalWrites=false,teamId,savedLibraryCourses=[] }: EventsTableProps) {
+export function EventsTable({ events, courses, previewReadOnly = false,libraryLocalWrites=false,libraryProductionWrites=false,teamId,savedLibraryCourses=[] }: EventsTableProps) {
   const router = useRouter();
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [message, setMessage] = useState<FormMessage | null>(null);
@@ -153,7 +154,7 @@ export function EventsTable({ events, courses, previewReadOnly = false,libraryLo
 
   async function deleteEvent(event: EventListRow) {
     const library=Boolean(event.libraryScorecard&&libraryLocalWrites&&teamId);
-    if (previewReadOnly&&!library) return;
+    if ((previewReadOnly||event.libraryScorecard)&&!library) return;
     const confirmed = window.confirm(
       `Delete ${event.name}? This will not delete any related rounds.`
     );
@@ -259,6 +260,7 @@ export function EventsTable({ events, courses, previewReadOnly = false,libraryLo
                           setMessage(null);
                           setEditingEventId(isEditing ? null : event.id);
                         }}
+                        disabled={Boolean(event.libraryScorecard)&&!libraryLocalWrites}
                         className={cn(secondaryButtonClassName, "px-3 py-1.5 text-xs")}
                       >
                         {isEditing ? "Cancel" : "Edit"}
@@ -266,7 +268,7 @@ export function EventsTable({ events, courses, previewReadOnly = false,libraryLo
                       <button
                         type="button"
                         onClick={() => deleteEvent(event)}
-                        disabled={(previewReadOnly&&!(libraryLocalWrites&&teamId&&event.libraryScorecard)) || pendingEventId === event.id}
+                        disabled={((previewReadOnly||Boolean(event.libraryScorecard))&&!(libraryLocalWrites&&teamId&&event.libraryScorecard)) || pendingEventId === event.id}
                         className={dangerButtonClassName}
                       >
                         {pendingEventId === event.id ? "Deleting..." : "Delete"}
@@ -275,7 +277,7 @@ export function EventsTable({ events, courses, previewReadOnly = false,libraryLo
                   </div>
                 </div>
 
-                {isEditing ? (event.libraryScorecard&&libraryLocalWrites&&teamId ? <LibraryEventEditor event={{...event,libraryScorecard:event.libraryScorecard}} teamId={teamId} savedCourses={savedLibraryCourses} onCancel={()=>setEditingEventId(null)} onSuccess={handleEditSuccess}/> :
+                {isEditing ? (event.libraryScorecard&&libraryLocalWrites&&teamId ? <LibraryEventEditor production={libraryProductionWrites} event={{...event,libraryScorecard:event.libraryScorecard}} teamId={teamId} savedCourses={savedLibraryCourses} onCancel={()=>setEditingEventId(null)} onSuccess={handleEditSuccess}/> :
                   <EditEventForm
                     eventItem={event}
                     courses={courses}

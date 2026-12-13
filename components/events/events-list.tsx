@@ -9,6 +9,7 @@ type EventsListProps = {
   showAddEventForm?: boolean;
   previewReadOnly?: boolean;
   libraryLocalWrites?: boolean;
+  libraryProductionWrites?:boolean;
   teamId?: string;
   savedLibraryCourses?:TeamLibraryCourse[];
 };
@@ -18,6 +19,7 @@ export function EventsList({
   showAddEventForm = false,
   previewReadOnly = false,
   libraryLocalWrites=false,
+  libraryProductionWrites=false,
   teamId,
   savedLibraryCourses=[]
 }: EventsListProps) {
@@ -52,7 +54,7 @@ export function EventsList({
       ) : null}
 
       {eventsData.status === "ready" && showAddEventForm ? (
-        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
+        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} libraryProductionWrites={libraryProductionWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
 
       {eventsData.status === "error" ? (
@@ -74,7 +76,7 @@ export function EventsList({
       ) : null}
 
       {eventsData.status === "ready" && eventsData.events.length > 0 ? (
-        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
+        <EventsTable events={eventsData.events} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} libraryProductionWrites={libraryProductionWrites} teamId={teamId} savedLibraryCourses={savedLibraryCourses} />
       ) : null}
     </section>
   );

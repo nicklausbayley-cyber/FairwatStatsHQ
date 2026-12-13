@@ -1,4 +1,4 @@
-import {libraryLocalWritesEnabled} from "../course-library/persistence";
+import {librarySchemaReady} from "../course-library/persistence";
 import type {CourseScorecard} from "../course-library/model";
 import { getActiveSeasonForTeam } from "../seasons/active-season";
 import { getConfiguredHoleCount, type EventHoleSelection } from "./hole-selection";
@@ -88,7 +88,7 @@ export async function getTeamEvents(
     }
 
     const listed:EventListRow[]=events??[];
-    if(libraryLocalWritesEnabled()){
+    if(librarySchemaReady()){
       for(let offset=0;offset<listed.length;offset+=100){
         const {data,error}=await supabase.from("events").select("id,library_scorecard").eq("team_id",team.id).in("id",listed.slice(offset,offset+100).map(e=>e.id));
         if(error)return {status:"error",message:"Saved library scorecards are unavailable in the local test schema."};
