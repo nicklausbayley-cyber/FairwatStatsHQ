@@ -1,3 +1,6 @@
+import { libraryLocalWritesEnabled } from "../../lib/course-library/persistence";
+import type {SavedLibraryEvent} from "../../lib/course-library/records";
+import type {CourseScorecard} from "../../lib/course-library/model";
 import { getActiveSeasonForTeam } from "../../lib/seasons/active-season";
 import type { EventHoleSelection } from "../../lib/events/hole-selection";
 import {
@@ -248,6 +251,17 @@ export default async function EnterScorePage() {
     );
   }
 
+  const localWrites=libraryLocalWritesEnabled();
+  const libraryEvents:SavedLibraryEvent[]=[];
+  if(localWrites&&scoreEntry.events.length){
+    const ids=scoreEntry.events.map(e=>e.id);
+    // Query new schema only in the explicitly enabled disposable test environment.
+    for(let offset=0;offset<ids.length;offset+=100){
+      const {data,error}=await currentTeam.supabase.from("events").select("id,name,event_date,library_scorecard").eq("team_id",scoreEntry.teamId).in("id",ids.slice(offset,offset+100)).not("library_scorecard","is",null);
+      if(error)return <section className="space-y-6"><EnterScoreHeader/><EmptyState title="Local library unavailable" message="Apply the candidate reference schema to your disposable test database."/></section>;
+      for(const row of data??[])libraryEvents.push({id:row.id,name:row.name,eventDate:row.event_date,card:row.library_scorecard as unknown as CourseScorecard});
+    }
+  }
   const Form = courseLibraryEnabled() ? CourseLibraryScoreEntry : ScoreForm;
   return (
     <section className="space-y-6">
@@ -267,7 +281,9 @@ export default async function EnterScorePage() {
           teamId={scoreEntry.teamId}
           activeSeasonName={scoreEntry.activeSeasonName}
           players={scoreEntry.players}
-          events={scoreEntry.events}
+          events={scoreEntry.events.filter(e=>!libraryEvents.some(saved=>saved.id===e.id))}
+          libraryEvents={libraryEvents}
+          libraryLocalWrites={localWrites}
           courses={scoreEntry.courses}
           isPlayerEntryLocked={scoreEntry.isPlayerEntryLocked}
           previewReadOnly={process.env.VERCEL_ENV !== "production"}

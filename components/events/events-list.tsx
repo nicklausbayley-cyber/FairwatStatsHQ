@@ -7,12 +7,16 @@ type EventsListProps = {
   eventsData: EventsData;
   showAddEventForm?: boolean;
   previewReadOnly?: boolean;
+  libraryLocalWrites?: boolean;
+  teamId?: string;
 };
 
 export function EventsList({
   eventsData,
   showAddEventForm = false,
-  previewReadOnly = false
+  previewReadOnly = false,
+  libraryLocalWrites=false,
+  teamId
 }: EventsListProps) {
   return (
     <section className="space-y-6">
@@ -40,12 +44,12 @@ export function EventsList({
 
       {previewReadOnly ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Preview mode: you can configure and validate event drafts, but no events or scores will be saved here.
+          {libraryLocalWrites?"Local test mode: opted-in fictional library events can be saved to the disposable database. Other event drafts remain read-only.":"Preview mode: you can configure and validate event drafts, but no events or scores will be saved here."}
         </p>
       ) : null}
 
       {eventsData.status === "ready" && showAddEventForm ? (
-        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} />
+        <AddEventForm activeSeasonName={eventsData.activeSeasonName} courses={eventsData.courses} previewReadOnly={previewReadOnly} libraryLocalWrites={libraryLocalWrites} teamId={teamId} />
       ) : null}
 
       {eventsData.status === "error" ? (

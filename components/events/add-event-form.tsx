@@ -1,5 +1,6 @@
 "use client";
 
+import { libraryReference } from "../../lib/course-library/records";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { EventCourseOption } from "../../lib/events/events";
@@ -78,14 +79,19 @@ function validateForm(form: FormState) {
 export function AddEventForm({
   activeSeasonName,
   courses,
-  previewReadOnly = false
+  previewReadOnly = false,
+  libraryLocalWrites=false,
+  teamId
 }: {
   activeSeasonName: string | null;
   courses: EventCourseOption[];
   previewReadOnly?: boolean;
+  libraryLocalWrites?: boolean;
+  teamId?: string;
 }) {
   const router = useRouter();
   const drafts = useCourseDrafts();
+  const [saveLocal,setSaveLocal]=useState(false);
   const [draftChoice, setDraftChoice] = useState<DraftChoice>(emptyDraftChoice);
   const usingLibrary = previewReadOnly && Boolean(draftChoice.courseKey);
   const [form, setForm] = useState<FormState>(initialFormState);
@@ -112,6 +118,17 @@ export function AddEventForm({
     if (usingLibrary) {
       const card = draftScorecard(drafts?.courses ?? [], draftChoice);
       if (!card) { setMessage({type:"error",text:"Choose a staged course, rated tee and valid hole selection."}); return; }
+      if(libraryLocalWrites&&saveLocal){
+        setIsSubmitting(true);
+        try {
+          const response=await fetch("/api/library-records",{method:"POST",mode:"same-origin",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"event",teamId,name:form.name,eventType:form.eventType,eventDate:form.eventDate,library:libraryReference(card)})});
+          const result=await response.json() as CreateEventResult;
+          setMessage({type:response.ok&&result.success?"success":"error",text:result.message});
+          if(response.ok&&result.success){setForm(initialFormState);setDraftChoice(emptyDraftChoice);setSaveLocal(false);router.refresh();}
+        }catch{setMessage({type:"error",text:"Could not save library event."});}
+        finally{setIsSubmitting(false);}
+        return;
+      }
       setMessage({type:"success",text:`Draft looks valid: ${form.name.trim()} · ${card.courseName} · ${card.teeName} (${card.category === "male" ? "men’s" : "women’s"}) · ${card.holes.length} holes, par ${card.par}. Preview mode did not save this event.`});
       return;
     }
@@ -184,12 +201,13 @@ export function AddEventForm({
               disabled={isSubmitting}
               className={primaryButtonClassName}
             >
-              {isSubmitting ? "Adding..." : previewReadOnly ? "Validate Draft (No Save)" : "Add Event"}
+              {isSubmitting ? "Adding..." : previewReadOnly ? libraryLocalWrites&&usingLibrary&&saveLocal ? "Save Library Event (Local Test)" : "Validate Draft (No Save)" : "Add Event"}
             </button>
           </div>
         }
       >
         <div className="space-y-5">
+          {libraryLocalWrites&&usingLibrary?<label className="flex items-center gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm"><input type="checkbox" checked={saveLocal} onChange={e=>setSaveLocal(e.target.checked)}/>Save library event to disposable local test database</label>:null}
           {message ? <Message type={message.type}>{message.text}</Message> : null}
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -235,7 +253,7 @@ export function AddEventForm({
               />
             </label>
 
-            {previewReadOnly && drafts ? <DraftEventCourseFields courses={drafts.courses} value={draftChoice} onChange={setDraftChoice} /> : null}
+            {previewReadOnly && drafts ? <DraftEventCourseFields localWrites={libraryLocalWrites} courses={drafts.courses} value={draftChoice} onChange={setDraftChoice} /> : null}
             {!usingLibrary ? <EventCourseFields
               courses={courses}
               value={form}

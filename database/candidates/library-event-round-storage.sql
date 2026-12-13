@@ -62,7 +62,7 @@ begin
  select id into v_season from public.seasons where team_id=p_team and is_active order by created_at desc,id limit 1;
  if v_season is null then raise exception 'An active season is required for a library event' using errcode='22023'; end if;
  insert into public.events(team_id,season_id,name,event_type,event_date,course_name,hole_selection,location,library_version_id,library_scorecard)
- values(p_team,v_season,trim(p_name),p_type,p_date,p_card->>'courseName'||' — '||p_card->>'teeName'||' ('||p_card->>'category'||')',p_card->>'selection',
+ values(p_team,v_season,trim(p_name),p_type,p_date,concat(p_card->>'courseName',' — ',p_card->>'teeName',' (',p_card->>'category',')'),p_card->>'selection',
  nullif(concat_ws(', ',p_card->'location'->>'city',p_card->'location'->>'state'),''),v_version,p_card)
  returning id into v_id;
  return v_id;

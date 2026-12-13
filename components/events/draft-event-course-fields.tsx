@@ -7,7 +7,8 @@ import { eventHoleSelectionLabel, type EventHoleSelection } from "../../lib/even
 import type { CourseDetail } from "../../lib/course-library/model";
 import { inputClassName } from "../ui/primitives";
 
-export function DraftEventCourseFields({ courses, value, onChange }: {
+export function DraftEventCourseFields({ courses, value, onChange, localWrites=false }: {
+  localWrites?:boolean;
   courses: CourseDetail[]; value: DraftChoice; onChange: (value: DraftChoice) => void;
 }) {
   const selected = courses.find(c => draftCourseKey(c) === value.courseKey);
@@ -20,7 +21,7 @@ export function DraftEventCourseFields({ courses, value, onChange }: {
       <p className="font-semibold text-green-900">Course library — event draft</p>
       <Link href="/course-library" className="text-sm font-semibold text-green-800 underline">Find another course</Link>
     </div>
-    <p className="text-xs text-slate-600">Staged course and tee selections use no additional API requests. This draft cannot save an event or player score.</p>
+    <p className="text-xs text-slate-600">{localWrites?"Staged courses use no additional API requests. Opt in above to save the selected scorecard with a local test event.":"Staged course and tee selections use no additional API requests. This draft cannot save an event or player score."}</p>
     <label className="block space-y-1">
       <span className="text-sm font-semibold">Course source</span>
       <select aria-label="Course source" className={inputClassName} value={value.courseKey} onChange={e => onChange(chooseDraftCourse(courses,e.target.value))}>
