@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { UserRole } from "../../lib/auth/get-current-team";
 import type { TeamBranding } from "../../lib/team/branding";
 import { SiteHeader } from "./site-header";
+import { OffseasonDraftProvider } from "../offseason/draft-context";
 import { CourseDraftProvider } from "../courses/course-draft-context";
 
 type ShellUser = {
@@ -30,12 +31,14 @@ export function SiteShellFrame({
   children,
   branding,
   user,
+  offseasonDraftScope = null,
   courseDraftScope = null
 }: {
   children: ReactNode;
   branding: TeamBranding | null;
   user: ShellUser | null;
   courseDraftScope?: string | null;
+  offseasonDraftScope?: string | null;
 }) {
   const pathname = usePathname();
 
@@ -55,5 +58,6 @@ export function SiteShellFrame({
       </main>
     </div>
   );
-  return courseDraftScope ? <CourseDraftProvider key={courseDraftScope}>{frame}</CourseDraftProvider> : frame;
+  const courseFrame=courseDraftScope ? <CourseDraftProvider key={courseDraftScope}>{frame}</CourseDraftProvider> : frame;
+  return offseasonDraftScope ? <OffseasonDraftProvider key={offseasonDraftScope}>{courseFrame}</OffseasonDraftProvider> : courseFrame;
 }

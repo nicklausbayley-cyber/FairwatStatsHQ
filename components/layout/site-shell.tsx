@@ -1,3 +1,4 @@
+import { offseasonPreviewEnabled } from "../../lib/offseason/server";
 import { courseLibraryEnabled } from "../../lib/course-library/server";
 import type { ReactNode } from "react";
 import { getCurrentTeam } from "../../lib/auth/get-current-team";
@@ -66,7 +67,7 @@ export async function SiteShell({ children }: { children: ReactNode }) {
         : null;
 
   return (
-    <SiteShellFrame branding={branding} user={user} courseDraftScope={courseLibraryEnabled() && currentTeam.data && (currentTeam.data.role === "coach" || currentTeam.data.role === "admin") ? currentTeam.data.user.id + ":" + currentTeam.data.team.id : null}>
+    <SiteShellFrame branding={branding} user={user} offseasonDraftScope={offseasonPreviewEnabled() && currentTeam.data ? currentTeam.data.user.id + ":" + currentTeam.data.team.id : null} courseDraftScope={courseLibraryEnabled() && currentTeam.data && (currentTeam.data.role === "coach" || currentTeam.data.role === "admin") ? currentTeam.data.user.id + ":" + currentTeam.data.team.id : null}>
       {children}
     </SiteShellFrame>
   );

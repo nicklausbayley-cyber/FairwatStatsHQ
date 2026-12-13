@@ -5,6 +5,7 @@ import {
   type CurrentTeamContext
 } from "../../lib/auth/get-current-team";
 import { Badge, EmptyState, PageHeader } from "../../components/ui/primitives";
+import { offseasonPreviewEnabled, offseasonLocalStorageEnabled } from "../../lib/offseason/server";
 import { ScoreForm } from "./score-form";
 import { CourseLibraryScoreEntry } from "../../components/rounds/course-library-score-entry";
 import { courseLibraryEnabled, courseLibraryFixturesEnabled, courseLibraryStorageEnabled } from "../../lib/course-library/server";
@@ -259,6 +260,8 @@ export default async function EnterScorePage() {
         <EmptyState message="No active players found for this team yet." />
       ) : (
         <Form
+          offseasonPreview={offseasonPreviewEnabled()}
+          offseasonPersist={offseasonLocalStorageEnabled()}
           fixtureMode={courseLibraryFixturesEnabled()}
           storageMode={courseLibraryStorageEnabled()}
           teamId={scoreEntry.teamId}
