@@ -8,7 +8,8 @@ import type { CourseDetail } from "../../lib/course-library/model";
 import { inputClassName } from "../ui/primitives";
 
 export function DraftEventCourseFields({ courses, value, onChange, localWrites=false,productionWrites=false }: {
-  productionWrites?"Select a saved course and its rated tees. Use manual entry for your existing courses.":localWrites?:boolean;productionWrites?:boolean;
+  localWrites?: boolean;
+  productionWrites?: boolean;
   courses: CourseDetail[]; value: DraftChoice; onChange: (value: DraftChoice) => void;
 }) {
   const selected = courses.find(c => draftCourseKey(c) === value.courseKey);
@@ -18,10 +19,10 @@ export function DraftEventCourseFields({ courses, value, onChange, localWrites=f
   const number = (n: number | null) => n === null ? "—" : n.toLocaleString("en-US");
   return <div className="space-y-3 rounded-lg border border-green-200 bg-green-50/30 p-4 md:col-span-2 xl:col-span-5">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="font-semibold text-green-900">Course library — event draft</p>
+      <p className="font-semibold text-green-900">{productionWrites?"Course library":"Course library — event draft"}</p>
       <Link href="/course-library" className="text-sm font-semibold text-green-800 underline">Find another course</Link>
     </div>
-    <p className="text-xs text-slate-600">{localWrites?"Staged courses use no additional API requests. Opt in above to save the selected scorecard with a local test event.":"Staged course and tee selections use no additional API requests. This draft cannot save an event or player score."}</p>
+    <p className="text-xs text-slate-600">{productionWrites?"Select a saved course and its rated tees. Use manual entry for your existing courses.":localWrites?"Staged courses use no additional API requests. Opt in above to save the selected scorecard with a local test event.":"Staged course and tee selections use no additional API requests. This draft cannot save an event or player score."}</p>
     <label className="block space-y-1">
       <span className="text-sm font-semibold">Course source</span>
       <select aria-label="Course source" className={inputClassName} value={value.courseKey} onChange={e => onChange(chooseDraftCourse(courses,e.target.value))}>
